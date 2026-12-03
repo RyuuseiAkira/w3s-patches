@@ -1,3 +1,9 @@
+## [1.3.0-dev.2](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.1...v1.3.0-dev.2) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* detect orphaned release tags and malformed channel notes in verify_apk ([1bb2223](https://github.com/RyuuseiAkira/w3s-patches/commit/1bb2223f7e14c506c508e7301c85a14b23c5e9fc))
+
 ## [1.3.0-dev.1](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.2.2...v1.3.0-dev.1) (2026-12-03)
 
 ### ✨ New Features
