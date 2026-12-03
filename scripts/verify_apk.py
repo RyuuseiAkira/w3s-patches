@@ -12,6 +12,7 @@ Usage:
 """
 
 import io
+import json
 import os
 import re
 import struct
@@ -171,6 +172,65 @@ def run_js_syntax_check(patched_chunks: dict[str, str]) -> list[str]:
         if proc.returncode != 0:
             return [f"Node vm.Script check failed:\n{proc.stderr.strip() or proc.stdout.strip()}"]
     return []
+
+
+def check_release_tags() -> list[str]:
+    if not (ROOT_DIR / ".git").exists():
+        return []
+    errors: list[str] = []
+    print("\n[Release Tag Audit]")
+
+    unmerged = subprocess.run(
+        ["git", "-C", str(ROOT_DIR), "tag", "--no-merged", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    orphans = [t.strip() for t in unmerged if re.match(r"^v\d+\.\d+\.\d+", t.strip())]
+    if orphans:
+        for tag in orphans:
+            print(f"  MISS orphaned unmerged release tag: {tag}")
+            errors.append(
+                f"Orphaned release tag not reachable from HEAD: {tag} (semantic-release will collide with it)"
+            )
+    else:
+        print("  OK   no orphaned unmerged release tags")
+
+    merged_dev = subprocess.run(
+        ["git", "-C", str(ROOT_DIR), "tag", "--merged", "HEAD", "--sort=-v:refname"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    latest_dev = next((t.strip() for t in merged_dev if re.match(r"^v\d+\.\d+\.\d+-dev\.\d+$", t.strip())), None)
+    if latest_dev:
+        note_ref = f"refs/notes/semantic-release-{latest_dev}"
+        has_note = subprocess.run(
+            ["git", "-C", str(ROOT_DIR), "show-ref", "--verify", "--quiet", note_ref],
+            capture_output=True,
+        ).returncode == 0
+        if has_note:
+            note_res = subprocess.run(
+                ["git", "-C", str(ROOT_DIR), "notes", f"--ref={note_ref}", "show", latest_dev],
+                capture_output=True,
+                text=True,
+            )
+            if note_res.returncode != 0:
+                print(f"  MISS {note_ref} does not point at {latest_dev}")
+                errors.append(f"Channel note {note_ref} does not match tag {latest_dev}")
+            else:
+                try:
+                    parsed = json.loads(note_res.stdout)
+                    if not (isinstance(parsed, dict) and isinstance(parsed.get("channels"), list)):
+                        raise ValueError("missing channels list")
+                    print(f"  OK   {note_ref} valid JSON ({parsed['channels']})")
+                except Exception as exc:
+                    print(f"  MISS malformed JSON in {note_ref}: {note_res.stdout.strip()!r}")
+                    errors.append(f"Malformed channel note JSON in {note_ref}: {exc}")
+        else:
+            print(f"  SKIP {note_ref} not fetched locally")
+
+    return errors
 
 
 def verify(target_path: Path) -> int:
@@ -357,6 +417,8 @@ def verify(target_path: Path) -> int:
         print(f"  {'OK' if present else 'MISS':4s} string {s.decode('utf-8', 'replace')!r}")
         if not present:
             failures.append(f"Missing DEX string: {s!r}")
+
+    failures.extend(check_release_tags())
 
     if failures:
         print("\nFAILED:")
