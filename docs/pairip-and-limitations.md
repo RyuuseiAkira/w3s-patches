@@ -3,7 +3,7 @@
 ## Internal Pairip License Check Bypass
 
 - **Dependency name:** `pairipLicenseBypassPatch` (internal, unnamed — hidden from user selection UI)
-- **Attached to:** `Unlimited energy`, `Unlock curriculum map`, `Bypass forced updates`, `Disable tracking and analytics`, `Hide upgrade prompts`, `Enable developer tools`, `MicroG-RE support`
+- **Attached to:** `Unlimited energy`, `Unlock curriculum map`, `Bypass forced updates`, `Disable tracking and analytics`, `Hide upgrade prompts`, `Enable developer tools`, `Fast startup`, `Disable push notification prompts`, `MicroG-RE support`
 - **Sources:**
   - [`PairipLicenseBypassPatch.kt`](../patches/src/main/kotlin/app/w3s/patches/w3schools/misc/pairip/PairipLicenseBypassPatch.kt)
   - [`Fingerprints.kt`](../patches/src/main/kotlin/app/w3s/patches/w3schools/misc/pairip/Fingerprints.kt)
@@ -32,6 +32,8 @@ These patches modify only code and assets executed on-device. Features validated
 | Sequential curriculum map progression, chapter exercises & overview upsell | Client-side JS chunks | **Unlocked** (`Unlock curriculum map`) |
 | `minimumClientBuild` update lockout & Play review prompts | Client-side JS chunk | **Bypassed** (`Bypass forced updates`) |
 | Meta AppEvents, AAID, AdServices, RC diagnostics | Android DEX / XML / Manifest | **Disabled** (`Disable tracking and analytics`) |
+| Startup `mobile-app-config` cold-start network block | Client-side JS chunk | **Stale-while-revalidate** (`Fast startup`, optional) |
+| Startup push notification prompt & FCM token upload | Client-side JS chunk | **Disabled** (`Disable push notification prompts`, optional) |
 | Google Sign-In on re-signed APK | Android DEX / Manifest | **Supported** via `MicroG-RE support` (optional) |
 | Play license check on startup | Java Pairip client | **Bypassed** automatically (`pairipLicenseBypassPatch`) |
 | Avatar customization (`PUT /user/profile`) | Server asset ownership | Rejects unclaimed items (`"Asset is not claimed"`) |

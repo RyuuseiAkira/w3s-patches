@@ -16,7 +16,7 @@ For Google Sign-In, install [**MicroG-RE**](https://github.com/MorpheApp/MicroG-
 (`app.revanced.android.gms`) and add your Google account there before signing in.
 
 > GPLv3 · Not affiliated with W3Schools. Targets the W3Schools versions in the patch list below.
-> *MicroG-RE support* (Google Sign-In on re-signed builds) and *Enable developer tools* (`/billing-debug` and `/devconsole` in Settings) are **off by default**.
+> *MicroG-RE support* (Google Sign-In on re-signed builds), *Enable developer tools* (`/billing-debug`, `/devconsole`, and `chrome://inspect`), *Fast startup*, and *Disable push notification prompts* are **off by default**.
 > Chapter lessons and exercises are unlocked via *Unlock curriculum map* and *Unlimited energy*, and all patches include an internal Pairip license check bypass so sideloaded builds start cleanly.
 > Server-enforced features (Code Duel daily cap, Full Access, certification exams, avatar asset claims, backend League XP boost, and the static Daily Quests placeholder UI) remain controlled by W3Schools' servers.
 
@@ -56,11 +56,14 @@ Technical notes, bytecode hooks, regex targets, and client/server scope live in 
 - [Disable tracking and analytics](docs/disable-telemetry.md)
 - [Hide upgrade prompts](docs/hide-upgrade-prompts.md)
 - [Enable developer tools](docs/enable-developer-tools.md)
+- [Fast startup](docs/fast-startup.md)
+- [Disable push notification prompts](docs/disable-push-prompts.md)
 - [MicroG-RE support](docs/microg-re-support.md)
 - [Pairip bypass & client/server boundaries](docs/pairip-and-limitations.md)
 
 ## 🛠️ Building locally
 
+- `python scripts/verify_apk.py <base.apk|bundle.apks>` → verify all JS regexes, syntax, and DEX anchors locally
 - `./gradlew buildAndroid` → the bundle lands in `patches/build/libs/patches-*.mpp`
 - Patch that file with [Morphe Desktop](https://github.com/MorpheApp/morphe-desktop) like any other bundle.
 

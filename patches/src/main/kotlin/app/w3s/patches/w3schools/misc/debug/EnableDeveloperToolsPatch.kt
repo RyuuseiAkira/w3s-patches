@@ -1,6 +1,7 @@
 // patches/src/main/kotlin/app/w3s/patches/w3schools/misc/debug/EnableDeveloperToolsPatch.kt
 package app.w3s.patches.w3schools.misc.debug
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
@@ -18,7 +19,7 @@ private val DEBUG_TOOLS_ENV_REGEX = Regex(
 @Suppress("unused")
 val enableDeveloperToolsPatch = patch(
     name = "Enable developer tools",
-    description = "Unlocks the hidden Billing Debug and Developer Console screens in Settings without switching away from production APIs.",
+    description = "Unlocks the hidden Billing Debug and Developer Console screens in Settings and enables Android WebView remote debugging (chrome://inspect) without switching away from production APIs.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
@@ -26,6 +27,14 @@ val enableDeveloperToolsPatch = patch(
     dependsOn(pairipLicenseBypassPatch)
 
     execute {
+        CapConfigWebContentsDebuggingFingerprint.methodOrNull?.addInstructions(
+            0,
+            """
+                const/4 v0, 0x1
+                return v0
+            """,
+        )
+
         val chunkEntries = listApkEntries(CHUNKS_PREFIX).filter { it.endsWith(".js") }
         var patchedCount = 0
 

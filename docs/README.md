@@ -29,6 +29,8 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 | **Disable tracking and analytics** | On (`true`) | Enabled | `pairipLicenseBypassPatch` | [disable-telemetry.md](disable-telemetry.md) |
 | **Hide upgrade prompts** | On (`true`) | Enabled | `pairipLicenseBypassPatch` | [hide-upgrade-prompts.md](hide-upgrade-prompts.md) |
 | **Enable developer tools** | Off (`false`) | Disabled by default | `pairipLicenseBypassPatch` | [enable-developer-tools.md](enable-developer-tools.md) |
+| **Fast startup** | Off (`false`) | Disabled by default | `pairipLicenseBypassPatch` | [fast-startup.md](fast-startup.md) |
+| **Disable push notification prompts** | Off (`false`) | Disabled by default | `pairipLicenseBypassPatch` | [disable-push-prompts.md](disable-push-prompts.md) |
 | **MicroG-RE support** | Off (`false`) | `DISABLED` (Standard / Shizuku), `UNAVAILABLE` (Mount) | `pairipLicenseBypassPatch` | [microg-re-support.md](microg-re-support.md) |
 | *Pairip license bypass* (internal) | Automatic | Shared dependency | — | [pairip-and-limitations.md](pairip-and-limitations.md) |
 
@@ -39,6 +41,8 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 - **[Bypass forced updates](bypass-forced-updates.md)** — Neutralizes remote `minimumClientBuild` blocking in `W3SAppUpdateProvider` and Play in-app review prompts.
 - **[Disable tracking and analytics](disable-telemetry.md)** — Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer collection, and RevenueCat diagnostic/event uploads.
 - **[Hide upgrade prompts](hide-upgrade-prompts.md)** — Removes remaining free-user upsell banners on `/streak` and `/duel`.
-- **[Enable developer tools](enable-developer-tools.md)** — Exposes built-in `/billing-debug` and `/devconsole` tools in Settings.
+- **[Enable developer tools](enable-developer-tools.md)** — Exposes built-in `/billing-debug` and `/devconsole` tools in Settings and enables Android WebView remote debugging (`chrome://inspect`).
+- **[Fast startup](fast-startup.md)** — Boots immediately from cached `w3s-mobile-app-config` and refreshes in the background (`default = false`).
+- **[Disable push notification prompts](disable-push-prompts.md)** — Suppresses startup push notification permission prompts and `/core-api/register-device-endpoint` token uploads (`default = false`).
 - **[MicroG-RE support](microg-re-support.md)** — Dalvik bytecode stubs, string/authority rewrites, Android 14+ Credential Manager routing, and manifest spoofing for `app.revanced.android.gms`.
 - **[Pairip bypass & client/server boundaries](pairip-and-limitations.md)** — Internal Pairip startup license bypass and which W3Schools features remain server-enforced.
