@@ -1,3 +1,9 @@
+## [1.3.0-dev.1](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.2.2...v1.3.0-dev.1) (2026-12-03)
+
+### ✨ New Features
+
+* add Fast startup, Disable push notification prompts, WebView debugging, and APK verifier ([c620e39](https://github.com/RyuuseiAkira/w3s-patches/commit/c620e394635d7750b471d572f1b3bbe9efea2cd3))
+
 ## [1.2.2](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.2.1...v1.2.2) (2026-12-03)
 
 ### 🚀 Updated App Support
