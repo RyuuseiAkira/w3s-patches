@@ -1,7 +1,10 @@
 # MicroG-RE support
 
 - **Patch name:** `MicroG-RE support`
+- **Category:** `Integrations`
 - **Default:** `false` (off by default — enable explicitly if you want Google Sign-In)
+- **Options:**
+  - `gmsCoreVendorGroupId` (`String`, default `"app.revanced"`) — GmsCore / MicroG package prefix (`app.revanced` for MicroG-RE, `com.mgoogle` for Vanced microG, `org.microg` for upstream microG, or any valid custom package prefix).
 - **Installer availability:**
   - `STANDARD` / `SHIZUKU` → `PatchAvailability.DISABLED` (user-selectable, unchecked initially)
   - `MOUNT` → `PatchAvailability.UNAVAILABLE` (root-mounted installs keep the original signature and talk to stock Google Play Services directly)

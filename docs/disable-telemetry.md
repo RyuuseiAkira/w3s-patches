@@ -1,7 +1,11 @@
 # Disable tracking and analytics
 
 - **Patch name:** `Disable tracking and analytics`
+- **Category:** `Privacy`
 - **Default:** `true` (enabled)
+- **Options:**
+  - `disableMetaSdk` (`Boolean`, default `true`) — Stubs Meta/Facebook AppEvents, AAID/InstallReferrer harvesting, manifest auto-logging flags, and AdServices attribution config.
+  - `disableRevenueCatTelemetry` (`Boolean`, default `true`) — Stubs RevenueCat `DiagnosticsTracker` and `EventsManager` telemetry while preserving billing purchases.
 - **Dependency:** `pairipLicenseBypassPatch`
 - **Sources:**
   - [`DisableTelemetryPatch.kt`](../patches/src/main/kotlin/app/w3s/patches/w3schools/misc/privacy/DisableTelemetryPatch.kt)

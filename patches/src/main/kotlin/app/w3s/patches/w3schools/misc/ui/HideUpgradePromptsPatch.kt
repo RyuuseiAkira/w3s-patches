@@ -1,16 +1,16 @@
 // patches/src/main/kotlin/app/w3s/patches/w3schools/misc/ui/HideUpgradePromptsPatch.kt
 package app.w3s.patches.w3schools.misc.ui
 
-import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.patch.resourceFile
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
 import app.w3s.patches.w3schools.shared.AkiraRuntime
+import app.w3s.patches.w3schools.shared.AkiraToggleSpec
+import app.w3s.patches.w3schools.shared.ChunkRule
 import app.w3s.patches.w3schools.shared.Constants.CATEGORY_INTERFACE
-import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
 import app.w3s.patches.w3schools.shared.Constants.IDENT
+import app.w3s.patches.w3schools.shared.JsChunkWorkspace
+import app.w3s.patches.w3schools.shared.jsChunkWorkspacePatch
 
 private val STREAK_FREEZE_UPSELL_REGEX = Regex(
     """(,)((?:!?$IDENT(?:\|\||&&))*!?$IDENT)(\?null:\(0,$IDENT\.jsx\)\($IDENT,\{freezesAvailable:$IDENT\.freezeAvailable\}\))""",
@@ -19,6 +19,39 @@ private val STREAK_FREEZE_UPSELL_REGEX = Regex(
 private val DUEL_GO_UNLIMITED_REGEX = Regex(
     """(,)($IDENT)(&&\(0,$IDENT\.jsx\)\("button",\{type:"button",onClick:$IDENT,className:"[^"]*",children:"Go unlimited"\}\))""",
 )
+
+internal val HIDE_UPGRADE_PROMPTS_TOGGLE = AkiraToggleSpec(
+    key = AkiraRuntime.KEY_HIDE_UPGRADE_PROMPTS,
+    title = "Hide upgrade prompts",
+    description = "Hide Explore plans and Go unlimited upsell banners",
+    category = CATEGORY_INTERFACE,
+    defaultEnabled = true,
+)
+
+internal fun hideUpgradePromptsRules(): List<ChunkRule> {
+    val enabledCheck = AkiraRuntime.enabledExpr(
+        HIDE_UPGRADE_PROMPTS_TOGGLE.key,
+        HIDE_UPGRADE_PROMPTS_TOGGLE.defaultEnabled,
+    )
+    return listOf(
+        ChunkRule(
+            id = "HideUpgradePrompts.streakFreezeUpsell",
+            prefilter = { it.contains("StreakDayCounter") && it.contains("freezeAvailable") },
+            regex = STREAK_FREEZE_UPSELL_REGEX,
+            transform = { match ->
+                "${match.groupValues[1]}($enabledCheck||${match.groupValues[2]})${match.groupValues[3]}"
+            },
+        ),
+        ChunkRule(
+            id = "HideUpgradePrompts.duelGoUnlimited",
+            prefilter = { it.contains("Go unlimited") },
+            regex = DUEL_GO_UNLIMITED_REGEX,
+            transform = { match ->
+                "${match.groupValues[1]}!$enabledCheck&&${match.groupValues[2]}${match.groupValues[3]}"
+            },
+        ),
+    )
+}
 
 @Suppress("unused")
 val hideUpgradePromptsPatch = patch(
@@ -29,47 +62,10 @@ val hideUpgradePromptsPatch = patch(
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
     category(CATEGORY_INTERFACE)
 
-    dependsOn(pairipLicenseBypassPatch)
+    dependsOn(pairipLicenseBypassPatch, jsChunkWorkspacePatch)
 
     execute {
-        val chunkEntries = listApkEntries(CHUNKS_PREFIX).filter { it.endsWith(".js") }
-        val enabledCheck = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_HIDE_UPGRADE_PROMPTS)
-        var patchedCount = 0
-
-        for (entry in chunkEntries) {
-            val file = resourceFile(entry)
-            var content = file.readText()
-            var changed = false
-
-            if (content.contains("StreakDayCounter") && content.contains("freezeAvailable")) {
-                STREAK_FREEZE_UPSELL_REGEX.find(content)?.let { match ->
-                    content = content.replaceRange(
-                        match.range,
-                        "${match.groupValues[1]}($enabledCheck||${match.groupValues[2]})${match.groupValues[3]}",
-                    )
-                    patchedCount++
-                    changed = true
-                }
-            }
-
-            if (content.contains("Go unlimited")) {
-                DUEL_GO_UNLIMITED_REGEX.find(content)?.let { match ->
-                    content = content.replaceRange(
-                        match.range,
-                        "${match.groupValues[1]}!$enabledCheck&&${match.groupValues[2]}${match.groupValues[3]}",
-                    )
-                    patchedCount++
-                    changed = true
-                }
-            }
-
-            if (changed) {
-                file.writeText(content)
-            }
-        }
-
-        if (patchedCount == 0) {
-            throw PatchException("Could not find upgrade prompt targets in $CHUNKS_PREFIX.")
-        }
+        JsChunkWorkspace.registerToggle(HIDE_UPGRADE_PROMPTS_TOGGLE)
+        JsChunkWorkspace.registerRules(hideUpgradePromptsRules())
     }
 }

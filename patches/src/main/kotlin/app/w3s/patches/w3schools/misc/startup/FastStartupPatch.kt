@@ -1,16 +1,16 @@
 // patches/src/main/kotlin/app/w3s/patches/w3schools/misc/startup/FastStartupPatch.kt
 package app.w3s.patches.w3schools.misc.startup
 
-import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.patch.resourceFile
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
 import app.w3s.patches.w3schools.shared.AkiraRuntime
+import app.w3s.patches.w3schools.shared.AkiraToggleSpec
+import app.w3s.patches.w3schools.shared.ChunkRule
 import app.w3s.patches.w3schools.shared.Constants.CATEGORY_SYSTEM
-import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
 import app.w3s.patches.w3schools.shared.Constants.IDENT
+import app.w3s.patches.w3schools.shared.JsChunkWorkspace
+import app.w3s.patches.w3schools.shared.jsChunkWorkspacePatch
 
 private val CONFIG_INIT_REGEX = Regex(
     """async function ($IDENT)\(\)\{\(0,$IDENT\.w3sConsoleInfo\)\("Fetching initial W3SConfig"\);""" +
@@ -19,6 +19,44 @@ private val CONFIG_INIT_REGEX = Regex(
         """let ($IDENT)=await ($IDENT)\(\);return \6\?\(\(0,$IDENT\.w3sConsoleInfo\)\("Using cached config due to API failure"\),\6\):""" +
         """\(\(0,$IDENT\.w3sConsoleWarn\)\("Using base config as fallback"\),\2\)\}""",
 )
+
+internal val FAST_STARTUP_TOGGLE = AkiraToggleSpec(
+    key = AkiraRuntime.KEY_FAST_STARTUP,
+    title = "Fast startup",
+    description = "Boot from cached app config and refresh in the background",
+    category = CATEGORY_SYSTEM,
+    defaultEnabled = true,
+    requiresReload = true,
+)
+
+internal fun fastStartupRules(): List<ChunkRule> {
+    val enabledCheck = AkiraRuntime.enabledExpr(
+        FAST_STARTUP_TOGGLE.key,
+        FAST_STARTUP_TOGGLE.defaultEnabled,
+    )
+    return listOf(
+        ChunkRule(
+            id = "FastStartup.configInit",
+            prefilter = { it.contains("Fetching initial W3SConfig") },
+            regex = CONFIG_INIT_REGEX,
+            transform = { match ->
+                val initFn = match.groupValues[1]
+                val baseVar = match.groupValues[2]
+                val loadBaseFn = match.groupValues[3]
+                val apiVar = match.groupValues[4]
+                val fetchApiFn = match.groupValues[5]
+                val cacheVar = match.groupValues[6]
+                val loadCacheFn = match.groupValues[7]
+
+                "async function $initFn(){" +
+                    "let $baseVar=await $loadBaseFn();" +
+                    "if($enabledCheck){let $cacheVar=await $loadCacheFn();if($cacheVar)return $fetchApiFn($baseVar),$cacheVar}" +
+                    "let $apiVar=await $fetchApiFn($baseVar);if($apiVar)return $apiVar;" +
+                    "let $cacheVar=await $loadCacheFn();return $cacheVar||$baseVar}"
+            },
+        ),
+    )
+}
 
 @Suppress("unused")
 val fastStartupPatch = patch(
@@ -29,40 +67,10 @@ val fastStartupPatch = patch(
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
     category(CATEGORY_SYSTEM)
 
-    dependsOn(pairipLicenseBypassPatch)
+    dependsOn(pairipLicenseBypassPatch, jsChunkWorkspacePatch)
 
     execute {
-        val chunkEntries = listApkEntries(CHUNKS_PREFIX).filter { it.endsWith(".js") }
-        val enabledCheck = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_FAST_STARTUP)
-        var patchedCount = 0
-
-        for (entry in chunkEntries) {
-            val file = resourceFile(entry)
-            val content = file.readText()
-            if (!content.contains("Fetching initial W3SConfig")) continue
-
-            CONFIG_INIT_REGEX.find(content)?.let { match ->
-                val initFn = match.groupValues[1]
-                val baseVar = match.groupValues[2]
-                val loadBaseFn = match.groupValues[3]
-                val apiVar = match.groupValues[4]
-                val fetchApiFn = match.groupValues[5]
-                val cacheVar = match.groupValues[6]
-                val loadCacheFn = match.groupValues[7]
-
-                val replacement = "async function $initFn(){" +
-                    "let $baseVar=await $loadBaseFn();" +
-                    "if($enabledCheck){let $cacheVar=await $loadCacheFn();if($cacheVar)return $fetchApiFn($baseVar),$cacheVar}" +
-                    "let $apiVar=await $fetchApiFn($baseVar);if($apiVar)return $apiVar;" +
-                    "let $cacheVar=await $loadCacheFn();return $cacheVar||$baseVar}"
-
-                file.writeText(content.replaceRange(match.range, replacement))
-                patchedCount++
-            }
-        }
-
-        if (patchedCount == 0) {
-            throw PatchException("Could not find W3SConfigProvider startup loader in $CHUNKS_PREFIX.")
-        }
+        JsChunkWorkspace.registerToggle(FAST_STARTUP_TOGGLE)
+        JsChunkWorkspace.registerRules(fastStartupRules())
     }
 }

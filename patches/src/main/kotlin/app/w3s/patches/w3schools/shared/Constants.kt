@@ -19,6 +19,14 @@ object Constants {
     const val CATEGORY_SYSTEM = "System"
     const val CATEGORY_INTEGRATIONS = "Integrations"
 
+    val CATEGORY_ORDER: List<String> = listOf(
+        CATEGORY_LEARNING,
+        CATEGORY_INTERFACE,
+        CATEGORY_PRIVACY,
+        CATEGORY_SYSTEM,
+        CATEGORY_INTEGRATIONS,
+    )
+
     val COMPATIBILITY_W3SCHOOLS = Compatibility(
         packageName = W3S_PACKAGE_NAME,
         name = "W3Schools",

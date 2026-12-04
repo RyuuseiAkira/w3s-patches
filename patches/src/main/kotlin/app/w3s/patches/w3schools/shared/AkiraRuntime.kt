@@ -5,6 +5,9 @@ internal data class AkiraToggleSpec(
     val key: String,
     val title: String,
     val description: String,
+    val category: String,
+    val defaultEnabled: Boolean = true,
+    val requiresReload: Boolean = false,
 )
 
 internal object AkiraRuntime {
@@ -19,49 +22,39 @@ internal object AkiraRuntime {
     const val KEY_FAST_STARTUP = "fastStartup"
     const val KEY_DISABLE_PUSH_PROMPTS = "disablePushPrompts"
 
-    val TOGGLE_SPECS: List<AkiraToggleSpec> = listOf(
-        AkiraToggleSpec(
-            key = KEY_UNLIMITED_ENERGY,
-            title = "Unlimited energy",
-            description = "Bypass lesson energy drain and show unlimited infinity icons",
-        ),
-        AkiraToggleSpec(
-            key = KEY_UNLOCK_CURRICULUM,
-            title = "Unlock curriculum map",
-            description = "Unlock sequential lessons, exercises, checkpoints, and milestones",
-        ),
-        AkiraToggleSpec(
-            key = KEY_BYPASS_FORCED_UPDATES,
-            title = "Bypass forced updates",
-            description = "Skip remote minimumClientBuild lockouts and review prompts",
-        ),
-        AkiraToggleSpec(
-            key = KEY_HIDE_UPGRADE_PROMPTS,
-            title = "Hide upgrade prompts",
-            description = "Hide Explore plans and Go unlimited upsell banners",
-        ),
-        AkiraToggleSpec(
-            key = KEY_ENABLE_DEV_TOOLS,
-            title = "Developer tools",
-            description = "Show Billing Debug and Developer Console in Settings",
-        ),
-        AkiraToggleSpec(
-            key = KEY_FAST_STARTUP,
-            title = "Fast startup",
-            description = "Boot from cached app config and refresh in the background",
-        ),
-        AkiraToggleSpec(
-            key = KEY_DISABLE_PUSH_PROMPTS,
-            title = "Disable push prompts",
-            description = "Suppress startup push permission prompts and token uploads",
-        ),
-    )
+    fun jsEscape(value: String): String =
+        value
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
 
+    /**
+     * One-shot bootstrap script injected at the head of the Turbopack runtime chunk (`turbopack-*.js`).
+     * Exposes `globalThis.__w3sAkira` with an O(1) in-memory cache and React `useSyncExternalStore`
+     * subscription hooks (`sub`/`snap`), avoiding repeated synchronous `localStorage.getItem` +
+     * `JSON.parse` calls inside React render loops.
+     */
+    fun bootstrapScript(startEnabled: Boolean = true): String {
+        val defMaster = if (startEnabled) "!0" else "!1"
+        return "(globalThis.$HELPER_GLOBAL??=(()=>{" +
+            "let k=\"$STORAGE_KEY\",d=$defMaster,c=null,l=new Set," +
+            "R=()=>{if(c)return c;try{let v=JSON.parse(localStorage.getItem(k)||\"{}\");return c=v&&\"object\"==typeof v&&!Array.isArray(v)?v:{}}catch{return c={}}}," +
+            "N=()=>{l.forEach(f=>{try{f()}catch{}})}," +
+            "S=o=>{c=o&&\"object\"==typeof o&&!Array.isArray(o)?{...o}:{};try{localStorage.setItem(k,JSON.stringify(c))}catch{}N()};" +
+            "try{globalThis.addEventListener?.(\"storage\",e=>{e?.key===k&&(c=null,N())})}catch{}" +
+            "return{" +
+            "g:(p,f=!0)=>{let o=R();return!1===(void 0===o.__enabled?d:o.__enabled)?!1:\"boolean\"==typeof o[p]?o[p]:f}," +
+            "s:S,r:()=>S({}),snap:R,sub:f=>(l.add(f),()=>l.delete(f)),def:()=>d" +
+            "}" +
+            "})());"
+    }
+
+    /**
+     * Compact O(1) call-site expression with safe fallback if evaluated before bootstrap.
+     */
     fun enabledExpr(key: String, defaultEnabled: Boolean = true): String {
         val defJs = if (defaultEnabled) "!0" else "!1"
-        return "(globalThis.$HELPER_GLOBAL??=(function(k,d){try{" +
-            "var o=JSON.parse(localStorage.getItem(\"$STORAGE_KEY\")||\"{}\");" +
-            "return!1===o.__enabled?!1:\"boolean\"==typeof o[k]?o[k]:d" +
-            "}catch(e){return d}}))(\"$key\",$defJs)"
+        return "(globalThis.$HELPER_GLOBAL?.g(\"${jsEscape(key)}\",$defJs)??$defJs)"
     }
 }

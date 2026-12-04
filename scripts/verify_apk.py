@@ -2,11 +2,12 @@
 """
 Local APK / APKS regression verifier for W3Schools Morphe patches.
 
-Reads every regex directly from the Kotlin patch sources, applies all JS chunk
-replacements (including Akira patches runtime toggles and finalize UI injection)
-against an extracted base.apk or split .apks archive, validates every modified
-chunk's JavaScript syntax and __w3sAkira toggle semantics with Node vm, checks
-required Dalvik DEX method and string anchors, and audits release git tags/notes.
+Reads every regex, AkiraToggleSpec, and DEX Fingerprint directly from the Kotlin
+patch sources, applies all JS chunk rules + Turbopack AkiraRuntime v2 bootstrap
++ categorized Akira patches Settings modal against an extracted base.apk or
+split .apks archive, validates every modified chunk's JavaScript syntax and
+__w3sAkira v2 cached/observable store semantics with Node vm, checks all DEX
+fingerprints, and audits release git tags/notes.
 
 Usage:
     python scripts/verify_apk.py <path-to-base.apk-or-bundle.apks>
@@ -23,72 +24,52 @@ import zipfile
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+KOTLIN_SRC = ROOT_DIR / "patches/src/main/kotlin/app/w3s/patches/w3schools"
+CONSTANTS_KT = KOTLIN_SRC / "shared/Constants.kt"
 CHUNKS_PREFIX = "assets/public/_next/static/chunks/"
 
 JS_PATCH_FILES = {
-    "UnlimitedEnergyPatch.kt": "patches/src/main/kotlin/app/w3s/patches/w3schools/energy/UnlimitedEnergyPatch.kt",
-    "UnlockCurriculumMapPatch.kt": "patches/src/main/kotlin/app/w3s/patches/w3schools/curriculum/UnlockCurriculumMapPatch.kt",
-    "BypassForcedUpdatesPatch.kt": "patches/src/main/kotlin/app/w3s/patches/w3schools/misc/update/BypassForcedUpdatesPatch.kt",
-    "HideUpgradePromptsPatch.kt": "patches/src/main/kotlin/app/w3s/patches/w3schools/misc/ui/HideUpgradePromptsPatch.kt",
-    "EnableDeveloperToolsPatch.kt": "patches/src/main/kotlin/app/w3s/patches/w3schools/misc/debug/EnableDeveloperToolsPatch.kt",
-    "FastStartupPatch.kt": "patches/src/main/kotlin/app/w3s/patches/w3schools/misc/startup/FastStartupPatch.kt",
-    "DisablePushPromptsPatch.kt": "patches/src/main/kotlin/app/w3s/patches/w3schools/misc/notifications/DisablePushPromptsPatch.kt",
-    "AkiraPatchesSettingsPatch.kt": "patches/src/main/kotlin/app/w3s/patches/w3schools/misc/settings/AkiraPatchesSettingsPatch.kt",
+    "UnlimitedEnergyPatch.kt": "energy/UnlimitedEnergyPatch.kt",
+    "UnlockCurriculumMapPatch.kt": "curriculum/UnlockCurriculumMapPatch.kt",
+    "BypassForcedUpdatesPatch.kt": "misc/update/BypassForcedUpdatesPatch.kt",
+    "HideUpgradePromptsPatch.kt": "misc/ui/HideUpgradePromptsPatch.kt",
+    "EnableDeveloperToolsPatch.kt": "misc/debug/EnableDeveloperToolsPatch.kt",
+    "FastStartupPatch.kt": "misc/startup/FastStartupPatch.kt",
+    "DisablePushPromptsPatch.kt": "misc/notifications/DisablePushPromptsPatch.kt",
+    "AkiraPatchesSettingsPatch.kt": "misc/settings/AkiraPatchesSettingsPatch.kt",
 }
 
-AKIRA_TOGGLE_SPECS = [
-    ("unlimitedEnergy", "Unlimited energy", "Bypass lesson energy drain and show unlimited infinity icons"),
-    ("unlockCurriculum", "Unlock curriculum map", "Unlock sequential lessons, exercises, checkpoints, and milestones"),
-    ("bypassForcedUpdates", "Bypass forced updates", "Skip remote minimumClientBuild lockouts and review prompts"),
-    ("hideUpgradePrompts", "Hide upgrade prompts", "Hide Explore plans and Go unlimited upsell banners"),
-    ("enableDevTools", "Developer tools", "Show Billing Debug and Developer Console in Settings"),
-    ("fastStartup", "Fast startup", "Boot from cached app config and refresh in the background"),
-    ("disablePushPrompts", "Disable push prompts", "Suppress startup push permission prompts and token uploads"),
-]
+OPTIONAL_DEX_FINGERPRINTS = {
+    "PairipConnectToLicensingServiceFingerprint",
+}
 
-REQUIRED_DEX_METHODS = [
-    ("Lcom/pairip/licensecheck/LicenseClient;", "checkLicense", "(Landroid/content/Context;)V"),
-    ("Lcom/getcapacitor/CapConfig;", "isWebContentsDebuggingEnabled", "()Z"),
-    ("Lcom/facebook/FacebookSdk;", "getAutoLogAppEventsEnabled", "()Z"),
-    ("Lcom/facebook/appevents/AppEventsManager;", "start", "()V"),
-    (
-        "Lcom/revenuecat/purchases/common/diagnostics/DiagnosticsTracker;",
-        "trackEvent",
-        "(Lcom/revenuecat/purchases/common/diagnostics/DiagnosticsEntry;)V",
-    ),
-    (
-        "Lcom/revenuecat/purchases/common/events/EventsManager;",
-        "track",
-        "(Lcom/revenuecat/purchases/common/events/FeatureEvent;)V",
-    ),
-    (
-        "Landroidx/credentials/CredentialProviderFactory;",
-        "tryCreatePostUProvider",
-        "()Landroidx/credentials/CredentialProvider;",
-    ),
-]
+CATEGORY_ORDER = ["Learning", "Interface", "Privacy", "System", "Integrations"]
 
-REQUIRED_DEX_STRINGS = [
-    b"GooglePlayServicesUtil",
-    b"GooglePlayServices not available due to error ",
-]
+
+def akira_bootstrap_script(start_enabled: bool = True) -> str:
+    def_master = "!0" if start_enabled else "!1"
+    return (
+        '(globalThis.__w3sAkira??=(()=>{'
+        f'let k="w3s-akira-patches",d={def_master},c=null,l=new Set,'
+        'R=()=>{if(c)return c;try{let v=JSON.parse(localStorage.getItem(k)||"{}");return c=v&&"object"==typeof v&&!Array.isArray(v)?v:{}}catch{return c={}}},'
+        'N=()=>{l.forEach(f=>{try{f()}catch{}})},'
+        'S=o=>{c=o&&"object"==typeof o&&!Array.isArray(o)?{...o}:{};try{localStorage.setItem(k,JSON.stringify(c))}catch{}N()};'
+        'try{globalThis.addEventListener?.("storage",e=>{e?.key===k&&(c=null,N())})}catch{}'
+        'return{'
+        'g:(p,f=!0)=>{let o=R();return!1===(void 0===o.__enabled?d:o.__enabled)?!1:"boolean"==typeof o[p]?o[p]:f},'
+        's:S,r:()=>S({}),snap:R,sub:f=>(l.add(f),()=>l.delete(f)),def:()=>d'
+        '}'
+        '})());'
+    )
 
 
 def akira_enabled_expr(key: str, default_enabled: bool = True) -> str:
     def_js = "!0" if default_enabled else "!1"
-    return (
-        '(globalThis.__w3sAkira??=(function(k,d){try{'
-        'var o=JSON.parse(localStorage.getItem("w3s-akira-patches")||"{}");'
-        'return!1===o.__enabled?!1:"boolean"==typeof o[k]?o[k]:d'
-        f'}}catch(e){{return d}}}}))("{key}",{def_js})'
-    )
-
-
-CONSTANTS_KT = "patches/src/main/kotlin/app/w3s/patches/w3schools/shared/Constants.kt"
+    return f'(globalThis.__w3sAkira?.g("{key}",{def_js})??{def_js})'
 
 
 def load_shared_ident() -> str:
-    src = (ROOT_DIR / CONSTANTS_KT).read_text(encoding="utf-8")
+    src = CONSTANTS_KT.read_text(encoding="utf-8")
     q3 = '"""'
     m = re.search(rf"const val IDENT = {q3}(.*){q3}", src)
     if not m:
@@ -97,7 +78,7 @@ def load_shared_ident() -> str:
 
 
 def load_kotlin_regexes(rel_path: str, shared_ident: str) -> dict[str, re.Pattern[str]]:
-    src = (ROOT_DIR / rel_path).read_text(encoding="utf-8")
+    src = (KOTLIN_SRC / rel_path).read_text(encoding="utf-8")
     q3 = '"""'
     ident_match = re.search(rf"private const val IDENT = {q3}(.*){q3}", src)
     ident = ident_match.group(1).replace("${'$'}", "$") if ident_match else shared_ident
@@ -118,6 +99,68 @@ def load_kotlin_regexes(rel_path: str, shared_ident: str) -> dict[str, re.Patter
             raise ValueError(f"Empty Regex body for {m.group(1)} in {rel_path}")
         out[m.group(1)] = re.compile("".join(parts))
     return out
+
+
+def load_akira_toggle_specs() -> list[dict[str, object]]:
+    runtime_src = (KOTLIN_SRC / "shared/AkiraRuntime.kt").read_text(encoding="utf-8")
+    key_consts = dict(re.findall(r'const val (KEY_\w+)\s*=\s*"([^"]+)"', runtime_src))
+    const_src = CONSTANTS_KT.read_text(encoding="utf-8")
+    cat_consts = dict(re.findall(r'const val (CATEGORY_\w+)\s*=\s*"([^"]+)"', const_src))
+
+    specs: list[dict[str, object]] = []
+    for rel_path in JS_PATCH_FILES.values():
+        src = (KOTLIN_SRC / rel_path).read_text(encoding="utf-8")
+        for m in re.finditer(r"AkiraToggleSpec\(([\s\S]*?)\r?\n\)", src):
+            body = m.group(1)
+            key_m = re.search(r"key\s*=\s*AkiraRuntime\.(KEY_\w+)", body)
+            title_m = re.search(r'title\s*=\s*"([^"]+)"', body)
+            desc_m = re.search(r'description\s*=\s*"([^"]+)"', body)
+            cat_m = re.search(r"category\s*=\s*(CATEGORY_\w+)", body)
+            def_m = re.search(r"defaultEnabled\s*=\s*(true|false)", body)
+            rel_m = re.search(r"requiresReload\s*=\s*(true|false)", body)
+            if not (key_m and title_m and desc_m and cat_m):
+                raise ValueError(f"Incomplete AkiraToggleSpec in {rel_path}")
+            specs.append(
+                {
+                    "key": key_consts[key_m.group(1)],
+                    "title": title_m.group(1),
+                    "desc": desc_m.group(1),
+                    "category": cat_consts[cat_m.group(1)],
+                    "defaultEnabled": (def_m.group(1) == "true") if def_m else True,
+                    "requiresReload": (rel_m.group(1) == "true") if rel_m else False,
+                }
+            )
+    return specs
+
+
+def load_dex_fingerprints() -> tuple[list[tuple[str, str, str, str]], list[tuple[str, list[str]]]]:
+    named_methods: list[tuple[str, str, str, str]] = []
+    string_fps: list[tuple[str, list[str]]] = []
+    for fp_file in sorted(KOTLIN_SRC.rglob("Fingerprints.kt")):
+        src = fp_file.read_text(encoding="utf-8")
+        for m in re.finditer(r"object (\w+) : Fingerprint\(([\s\S]*?)\r?\n\)", src):
+            fp_name, body = m.group(1), m.group(2)
+            dc = re.search(r'definingClass\s*=\s*"([^"]+)"', body)
+            mn = re.search(r'name\s*=\s*"([^"]+)"', body)
+            rt = re.search(r'returnType\s*=\s*"([^"]+)"', body)
+            pm = re.search(r"parameters\s*=\s*(?:listOf\(([^)]*)\)|emptyList\(\))", body)
+            if dc and mn and rt:
+                raw_params = pm.group(1) if (pm and pm.group(1)) else ""
+                params = [x.replace("${'$'}", "$") for x in re.findall(r'"([^"]+)"', raw_params)]
+                named_methods.append(
+                    (
+                        fp_name,
+                        dc.group(1).replace("${'$'}", "$"),
+                        mn.group(1),
+                        f"({''.join(params)}){rt.group(1)}",
+                    )
+                )
+            else:
+                sm = re.search(r"strings\s*=\s*listOf\(([\s\S]*?)\)", body)
+                if sm:
+                    strs = [x.replace("${'$'}", "$") for x in re.findall(r'"([^"]+)"', sm.group(1))]
+                    string_fps.append((fp_name, strs))
+    return named_methods, string_fps
 
 
 def replace_match(text: str, match: re.Match[str], replacement: str) -> str:
@@ -170,7 +213,9 @@ def iter_dex_methods(dex_bytes: bytes) -> set[tuple[str, str, str]]:
         cls_idx, proto_idx, name_idx = struct.unpack_from("<HHI", dex_bytes, method_ids_off + i * 8)
         cls_name = get_type(cls_idx)
         method_name = get_str(name_idx)
-        if cls_name.startswith(("Lcom/pairip/", "Lcom/getcapacitor/", "Lcom/facebook/", "Lcom/revenuecat/", "Landroidx/credentials/")):
+        if cls_name.startswith(
+            ("Lcom/pairip/", "Lcom/getcapacitor/", "Lcom/facebook/", "Lcom/revenuecat/", "Landroidx/credentials/")
+        ):
             methods.add((cls_name, method_name, get_proto(proto_idx)))
     return methods
 
@@ -189,7 +234,9 @@ def load_base_apk(target_path: Path) -> bytes:
 def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str]) -> list[str]:
     if not patched_chunks:
         return ["No JS chunks were modified."]
-    expr = akira_enabled_expr("unlimitedEnergy")
+    boot_on = akira_bootstrap_script(start_enabled=True)
+    boot_off = akira_bootstrap_script(start_enabled=False)
+    call_expr = akira_enabled_expr("unlimitedEnergy", default_enabled=True)
     with tempfile.TemporaryDirectory(prefix="w3s_verify_") as tmp:
         tmp_dir = Path(tmp)
         for name, content in patched_chunks.items():
@@ -200,17 +247,47 @@ def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str]) -> list[str]
             "for (const f of fs.readdirSync(dir).sort()) {"
             "  new vm.Script(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f });"
             "}"
-            "let store = {};"
-            "const sandbox = { localStorage: { getItem: k => (k in store ? store[k] : null) } };"
-            "sandbox.globalThis = sandbox;"
-            f"assert.strictEqual(vm.runInNewContext({expr!r}, sandbox), true);"
-            "store['w3s-akira-patches'] = JSON.stringify({ unlimitedEnergy: false, unlockCurriculum: true });"
-            "assert.strictEqual(sandbox.__w3sAkira('unlimitedEnergy', true), false);"
-            "assert.strictEqual(sandbox.__w3sAkira('unlockCurriculum', true), true);"
-            "store['w3s-akira-patches'] = JSON.stringify({ __enabled: false, unlimitedEnergy: true });"
-            "assert.strictEqual(sandbox.__w3sAkira('unlimitedEnergy', true), false);"
+            "let reads = 0, store = {}, listeners = {};"
+            "const mkBox = () => {"
+            "  const box = {"
+            "    localStorage: {"
+            "      getItem: k => { reads++; return k in store ? store[k] : null; },"
+            "      setItem: (k, v) => { store[k] = String(v); },"
+            "    },"
+            "    addEventListener: (ev, fn) => { listeners[ev] = fn; },"
+            "  };"
+            "  box.globalThis = box;"
+            "  return box;"
+            "};"
+            "const b1 = mkBox();"
+            f"vm.runInNewContext({boot_on!r}, b1);"
+            f"assert.strictEqual(vm.runInNewContext({call_expr!r}, b1), true);"
+            "assert.strictEqual(b1.__w3sAkira.g('fastStartup', false), false);"
+            "assert.strictEqual(reads, 1, 'Expected single cached localStorage read');"
+            "const s1 = b1.__w3sAkira.snap();"
+            "assert.strictEqual(b1.__w3sAkira.snap(), s1, 'snap() must be referentially stable');"
+            "let notified = 0;"
+            "const unsub = b1.__w3sAkira.sub(() => notified++);"
+            "b1.__w3sAkira.s({ unlimitedEnergy: false, unlockCurriculum: true });"
+            "assert.strictEqual(notified, 1);"
+            "assert.notStrictEqual(b1.__w3sAkira.snap(), s1);"
+            "assert.strictEqual(b1.__w3sAkira.g('unlimitedEnergy', true), false);"
+            "assert.strictEqual(b1.__w3sAkira.g('unlockCurriculum', true), true);"
+            "b1.__w3sAkira.s({ __enabled: false, unlimitedEnergy: true });"
+            "assert.strictEqual(b1.__w3sAkira.g('unlimitedEnergy', true), false);"
+            "b1.__w3sAkira.r();"
+            "assert.strictEqual(b1.__w3sAkira.g('unlimitedEnergy', true), true);"
+            "unsub();"
             "store['w3s-akira-patches'] = '{bad-json';"
-            "assert.strictEqual(sandbox.__w3sAkira('unlimitedEnergy', true), true);"
+            "listeners.storage({ key: 'w3s-akira-patches' });"
+            "assert.strictEqual(b1.__w3sAkira.g('unlimitedEnergy', true), true);"
+            "store = {};"
+            "const b2 = mkBox();"
+            f"vm.runInNewContext({boot_off!r}, b2);"
+            "assert.strictEqual(b2.__w3sAkira.def(), false);"
+            "assert.strictEqual(b2.__w3sAkira.g('unlimitedEnergy', true), false);"
+            "b2.__w3sAkira.s({ __enabled: true });"
+            "assert.strictEqual(b2.__w3sAkira.g('unlimitedEnergy', true), true);"
         )
         proc = subprocess.run(["node", "-e", node_script], capture_output=True, text=True)
         if proc.returncode != 0:
@@ -280,16 +357,34 @@ def check_release_tags() -> list[str]:
     return errors
 
 
+def build_grouped_sections_js(specs: list[dict[str, object]]) -> str:
+    grouped: dict[str, list[dict[str, object]]] = {cat: [] for cat in CATEGORY_ORDER}
+    for spec in specs:
+        grouped.setdefault(str(spec["category"]), []).append(spec)
+    sections = []
+    for cat, items in grouped.items():
+        if not items:
+            continue
+        items_js = "[" + ",".join(
+            f'{{key:"{s["key"]}",title:"{s["title"]}",desc:"{s["desc"]}",def:{"!0" if s["defaultEnabled"] else "!1"},reload:{"!0" if s["requiresReload"] else "!1"}}}'
+            for s in items
+        ) + "]"
+        sections.append(f'{{cat:"{cat}",items:{items_js}}}')
+    return "[" + ",".join(sections) + "]"
+
+
 def verify(target_path: Path) -> int:
     shared_ident = load_shared_ident()
     rx_by_patch = {name: load_kotlin_regexes(rel, shared_ident) for name, rel in JS_PATCH_FILES.items()}
+    toggle_specs = load_akira_toggle_specs()
+    named_dex_fps, string_dex_fps = load_dex_fingerprints()
     base_bytes = load_base_apk(target_path)
 
-    hits: dict[str, list[str]] = {
-        f"{patch}.{rx}": []
-        for patch, rxs in rx_by_patch.items()
-        for rx in rxs
-    }
+    hits: dict[str, list[str]] = {"AkiraRuntime.bootstrap": []}
+    for patch, rxs in rx_by_patch.items():
+        for rx in rxs:
+            hits[f"{patch}.{rx}"] = []
+
     patched_chunks: dict[str, str] = {}
     all_chunks: dict[str, str] = {}
 
@@ -297,10 +392,16 @@ def verify(target_path: Path) -> int:
         chunk_entries = sorted(n for n in base.namelist() if n.startswith(CHUNKS_PREFIX) and n.endswith(".js"))
         dex_entries = sorted(n for n in base.namelist() if n.endswith(".dex"))
 
+        bootstrap = akira_bootstrap_script(start_enabled=True)
         for entry in chunk_entries:
             name = entry.rsplit("/", 1)[-1]
             content = base.read(entry).decode("utf-8", "replace")
             changed = False
+
+            if name.startswith("turbopack-") and name.endswith(".js"):
+                content = bootstrap + content
+                hits["AkiraRuntime.bootstrap"].append(name)
+                changed = True
 
             # UnlimitedEnergyPatch
             rx_ue = rx_by_patch["UnlimitedEnergyPatch.kt"]
@@ -449,26 +550,14 @@ def verify(target_path: Path) -> int:
                     hits["DisablePushPromptsPatch.kt.PUSH_PERMISSION_EFFECT_REGEX"].append(name)
                     changed = True
 
-            all_chunks[name] = content
-            if changed:
-                patched_chunks[name] = content
-
-        # Simulate AkiraPatchesSettingsPatch finalize{}
-        rx_ak = rx_by_patch["AkiraPatchesSettingsPatch.kt"]
-        installed_keys = set()
-        settings_name = None
-        for name, content in list(all_chunks.items()):
-            ak_changed = False
-            if "__w3sAkira" in content:
-                for key, _, _ in AKIRA_TOGGLE_SPECS:
-                    if f'"{key}"' in content:
-                        installed_keys.add(key)
+            # Akira logout preservation rules
+            rx_ak = rx_by_patch["AkiraPatchesSettingsPatch.kt"]
             if "HAPTICS_ENABLED_PREFIX" in content and "localStorage.clear" in content:
                 ml1 = rx_ak["LOGOUT_PRESERVE_ARRAY_REGEX"].search(content)
                 if ml1:
                     content = replace_match(content, ml1, f'{ml1.group(1)},"w3s-akira-patches"{ml1.group(2)}')
                     hits["AkiraPatchesSettingsPatch.kt.LOGOUT_PRESERVE_ARRAY_REGEX"].append(name)
-                    ak_changed = True
+                    changed = True
                 ml2 = rx_ak["SIGNIN_LOGOUT_FILTER_REGEX"].search(content)
                 if ml2:
                     content = replace_match(
@@ -477,17 +566,24 @@ def verify(target_path: Path) -> int:
                         f'{ml2.group(1)}||{ml2.group(2)}==="w3s-akira-patches"{ml2.group(3)}',
                     )
                     hits["AkiraPatchesSettingsPatch.kt.SIGNIN_LOGOUT_FILTER_REGEX"].append(name)
-                    ak_changed = True
-            if ak_changed:
-                all_chunks[name] = content
+                    changed = True
+
+            all_chunks[name] = content
+            if changed:
                 patched_chunks[name] = content
-            if (
-                settings_name is None
-                and "redirectWebToPathfinderBilling" in content
-                and "FullPageModal" in content
-                and rx_ak["SETTINGS_HEADER_REGEX"].search(content) is not None
-            ):
-                settings_name = name
+
+        # Simulate AkiraPatchesSettingsPatch post-processor
+        rx_ak = rx_by_patch["AkiraPatchesSettingsPatch.kt"]
+        settings_name = next(
+            (
+                name
+                for name, text in all_chunks.items()
+                if "redirectWebToPathfinderBilling" in text
+                and "FullPageModal" in text
+                and rx_ak["SETTINGS_HEADER_REGEX"].search(text) is not None
+            ),
+            None,
+        )
 
         if settings_name is not None:
             content = all_chunks[settings_name]
@@ -502,11 +598,12 @@ def verify(target_path: Path) -> int:
                 hits["AkiraPatchesSettingsPatch.kt.SETTINGS_HEADER_REGEX"].append(settings_name)
                 react_mod, haptics_mod = m_hd.group(3), m_hd.group(4)
                 state_code = (
-                    f'let[__akiraOpen,__setAkiraOpen]=(0,{react_mod}.useState)(!1),'
-                    f'[__akiraDirty,__setAkiraDirty]=(0,{react_mod}.useState)(!1),'
-                    f'[__akiraCfg,__setAkiraCfg]=(0,{react_mod}.useState)(()=>{{try{{return JSON.parse(localStorage.getItem("w3s-akira-patches")||"{{}}")}}catch{{return{{}}}}}}),'
-                    f'__akiraMaster=!1!==__akiraCfg.__enabled,'
-                    f'__akiraSave=__next=>{{__setAkiraCfg(__next),__setAkiraDirty(!0);try{{localStorage.setItem("w3s-akira-patches",JSON.stringify(__next))}}catch{{}}try{{(0,{haptics_mod}.getHapticsEnabled)()&&(0,{haptics_mod}.selectionHaptic)()}}catch{{}}}};'
+                    f"let __akiraRt=globalThis.__w3sAkira,"
+                    f"[__akiraOpen,__setAkiraOpen]=(0,{react_mod}.useState)(!1),"
+                    f"[__akiraDirty,__setAkiraDirty]=(0,{react_mod}.useState)(!1),"
+                    f"__akiraCfg=(0,{react_mod}.useSyncExternalStore)(__akiraRt.sub,__akiraRt.snap,__akiraRt.snap),"
+                    f'__akiraMaster="boolean"==typeof __akiraCfg.__enabled?__akiraCfg.__enabled:__akiraRt.def(),'
+                    f"__akiraSave=__next=>{{__akiraRt.s(__next),__setAkiraDirty(!0);try{{(0,{haptics_mod}.getHapticsEnabled)()&&(0,{haptics_mod}.selectionHaptic)()}}catch{{}}}};"
                 )
                 content = replace_match(content, m_hd, f"{m_hd.group(1)}{state_code}{m_hd.group(2)}")
 
@@ -530,18 +627,18 @@ def verify(target_path: Path) -> int:
             if m_ft and m_sw and m_fm and m_bl:
                 hits["AkiraPatchesSettingsPatch.kt.VERSION_FOOTER_REGEX"].append(settings_name)
                 sw_fn, modal_mod = m_sw.group(1), m_fm.group(1)
-                active_specs = [s for s in AKIRA_TOGGLE_SPECS if s[0] in installed_keys]
-                items_js = "[" + ",".join(
-                    f'{{key:"{k}",title:"{t}",desc:"{d}"}}' for k, t, d in active_specs
-                ) + "]"
+                sections_js = build_grouped_sections_js(toggle_specs)
                 helper_cls = "max-w-[275px] font-mono text-sm font-normal leading-[19.6px] text-[color:var(--profile-settings-helper-text)]"
                 items_render = (
-                    f'(0,{jsx_mod}.jsx)("div",{{className:"w-full flex flex-col gap-5",children:{items_js}.map(__p=>'
+                    f'(0,{jsx_mod}.jsx)("div",{{className:"w-full flex flex-col gap-6",children:{sections_js}.map(__sec=>'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-4",children:['
+                    f'(0,{jsx_mod}.jsx)("p",{{className:"font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--profile-settings-helper-text)]",children:__sec.cat}}),'
+                    f'(0,{jsx_mod}.jsx)("div",{{className:"w-full flex flex-col gap-5",children:__sec.items.map(__p=>'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex items-start justify-between gap-4",children:['
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"flex-1 flex flex-col gap-2",children:['
-                    f'(0,{jsx_mod}.jsx)("span",{{className:{title_cls},children:__p.title}}),'
+                    f'(0,{jsx_mod}.jsxs)("span",{{className:{title_cls},children:[__p.title,__p.reload&&(0,{jsx_mod}.jsx)("span",{{className:"ml-1.5 font-mono text-xs font-normal text-[color:var(--profile-settings-helper-text)]",children:"(reload)"}})]}}),'
                     f'(0,{jsx_mod}.jsx)("p",{{className:"{helper_cls}",children:__p.desc}})]}}),'
-                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:!1!==__akiraCfg[__p.key],disabled:!__akiraMaster,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,[__p.key]:__v}}),ariaLabel:__p.title}})]}},__p.key))}})'
+                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:"boolean"==typeof __akiraCfg[__p.key]?__akiraCfg[__p.key]:__p.def,disabled:!__akiraMaster,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,[__p.key]:__v}}),ariaLabel:__p.title}})]}},__p.key))}})]}},__sec.cat))}})'
                 )
                 modal_js = (
                     f',__akiraOpen&&(0,{jsx_mod}.jsx)({modal_mod}.FullPageModal,{{title:"Akira patches",onClose:()=>__setAkiraOpen(!1),'
@@ -573,35 +670,40 @@ def verify(target_path: Path) -> int:
 
     failures: list[str] = []
     print(f"Target: {target_path} ({len(chunk_entries)} JS chunks, {len(dex_entries)} DEX files)")
-    print("\n[JS Matcher Audit]")
+    print("\n[JS Matcher & Bootstrap Audit]")
     for key, matched in hits.items():
         status = "OK" if matched else "MISS"
         print(f"  {status:4s} {key}: {len(matched)} -> {matched}")
         if not matched:
             failures.append(f"JS matcher had 0 hits: {key}")
 
-    if len(installed_keys) != len(AKIRA_TOGGLE_SPECS):
-        failures.append(f"Expected {len(AKIRA_TOGGLE_SPECS)} Akira runtime keys, discovered {sorted(installed_keys)}")
-    else:
-        print(f"\n[Akira Runtime Discovery]\n  OK   discovered all {len(installed_keys)} runtime toggle keys: {sorted(installed_keys)}")
+    print(f"\n[Akira Toggle Specs]\n  OK   loaded {len(toggle_specs)} specs directly from patch sources: {[s['key'] for s in toggle_specs]}")
+    if len(toggle_specs) != 7:
+        failures.append(f"Expected 7 AkiraToggleSpec definitions, found {len(toggle_specs)}")
 
     syntax_errors = run_js_syntax_and_runtime_check(patched_chunks)
     if syntax_errors:
         failures.extend(syntax_errors)
     else:
-        print(f"\n[JS Syntax & Runtime Audit]\n  OK   {len(patched_chunks)} modified chunks parsed cleanly + __w3sAkira ON/OFF/master checks passed")
+        print(
+            f"\n[JS Syntax & Runtime v2 Audit]\n  OK   {len(patched_chunks)} modified chunks parsed cleanly + "
+            "__w3sAkira v2 cache/sub/snap/startEnabled/storage checks passed"
+        )
 
-    print("\n[DEX Fingerprint Audit]")
-    for method in REQUIRED_DEX_METHODS:
-        present = method in dex_methods
-        print(f"  {'OK' if present else 'MISS':4s} {method[0]}->{method[1]}{method[2]}")
-        if not present:
-            failures.append(f"Missing DEX method: {method}")
-    for s in REQUIRED_DEX_STRINGS:
-        present = s in dex_blob
-        print(f"  {'OK' if present else 'MISS':4s} string {s.decode('utf-8', 'replace')!r}")
-        if not present:
-            failures.append(f"Missing DEX string: {s!r}")
+    print(f"\n[DEX Fingerprint Audit] ({len(named_dex_fps)} named + {len(string_dex_fps)} string fingerprints)")
+    for fp_name, cls_name, method_name, proto in named_dex_fps:
+        present = (cls_name, method_name, proto) in dex_methods
+        optional = fp_name in OPTIONAL_DEX_FINGERPRINTS
+        status = "OK" if present else ("OPT" if optional else "MISS")
+        print(f"  {status:4s} {fp_name}: {cls_name}->{method_name}{proto}")
+        if not present and not optional:
+            failures.append(f"Missing DEX fingerprint {fp_name}: {cls_name}->{method_name}{proto}")
+    for fp_name, strings in string_dex_fps:
+        missing_strs = [s for s in strings if s.encode("utf-8") not in dex_blob]
+        status = "OK" if not missing_strs else "MISS"
+        print(f"  {status:4s} {fp_name}: strings={strings}")
+        if missing_strs:
+            failures.append(f"Missing DEX strings for {fp_name}: {missing_strs}")
 
     failures.extend(check_release_tags())
 

@@ -21,19 +21,20 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 
 ## Patch Matrix
 
-| Patch | Category | Default | Runtime toggle | Availability | Dependency | Details |
+| Patch | Category | Default | Runtime toggle | Availability | Dependencies | Details |
 |---|---|---|---|---|---|---|
-| **Akira patches menu** | Interface | On (`true`) | In-app Settings UI | Enabled | `pairipLicenseBypassPatch` | [akira-patches-menu.md](akira-patches-menu.md) |
-| **Unlimited energy** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch` | [unlimited-energy.md](unlimited-energy.md) |
-| **Unlock curriculum map** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch` | [unlock-curriculum-map.md](unlock-curriculum-map.md) |
-| **Bypass forced updates** | System | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch` | [bypass-forced-updates.md](bypass-forced-updates.md) |
-| **Disable tracking and analytics** | Privacy | On (`true`) | Build-time only | Enabled | `pairipLicenseBypassPatch` | [disable-telemetry.md](disable-telemetry.md) |
-| **Hide upgrade prompts** | Interface | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch` | [hide-upgrade-prompts.md](hide-upgrade-prompts.md) |
-| **Enable developer tools** | System | Off (`false`) | Settings → Akira patches *(screens)* | Disabled by default | `pairipLicenseBypassPatch` | [enable-developer-tools.md](enable-developer-tools.md) |
-| **Fast startup** | System | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch` | [fast-startup.md](fast-startup.md) |
-| **Disable push notification prompts** | Privacy | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch` | [disable-push-prompts.md](disable-push-prompts.md) |
-| **MicroG-RE support** | Integrations | Off (`false`) | Build-time only | `DISABLED` (Standard / Shizuku), `UNAVAILABLE` (Mount) | `pairipLicenseBypassPatch` | [microg-re-support.md](microg-re-support.md) |
+| **Akira patches menu** | Interface | On (`true`) | In-app Settings UI *(options: `startEnabled`, `menuTitle`)* | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [akira-patches-menu.md](akira-patches-menu.md) |
+| **Unlimited energy** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [unlimited-energy.md](unlimited-energy.md) |
+| **Unlock curriculum map** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [unlock-curriculum-map.md](unlock-curriculum-map.md) |
+| **Bypass forced updates** | System | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [bypass-forced-updates.md](bypass-forced-updates.md) |
+| **Disable tracking and analytics** | Privacy | On (`true`) | Build-time only *(options: `disableMetaSdk`, `disableRevenueCatTelemetry`)* | Enabled | `pairipLicenseBypassPatch` | [disable-telemetry.md](disable-telemetry.md) |
+| **Hide upgrade prompts** | Interface | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [hide-upgrade-prompts.md](hide-upgrade-prompts.md) |
+| **Enable developer tools** | System | Off (`false`) | Settings → Akira patches *(screens)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [enable-developer-tools.md](enable-developer-tools.md) |
+| **Fast startup** | System | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [fast-startup.md](fast-startup.md) |
+| **Disable push notification prompts** | Privacy | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [disable-push-prompts.md](disable-push-prompts.md) |
+| **MicroG-RE support** | Integrations | Off (`false`) | Build-time only *(option: `gmsCoreVendorGroupId`)* | `DISABLED` (Standard / Shizuku), `UNAVAILABLE` (Mount) | `pairipLicenseBypassPatch` | [microg-re-support.md](microg-re-support.md) |
 | *Pairip license bypass* (internal) | — | Automatic | Build-time only | Shared dependency | — | [pairip-and-limitations.md](pairip-and-limitations.md) |
+| *JS chunk workspace* (internal) | — | Automatic | Single-pass JS chunk engine & `AkiraRuntime` v2 bootstrap | Shared dependency | — | [akira-patches-menu.md](akira-patches-menu.md) |
 
 ## Guides
 

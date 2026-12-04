@@ -1,16 +1,16 @@
 // patches/src/main/kotlin/app/w3s/patches/w3schools/curriculum/UnlockCurriculumMapPatch.kt
 package app.w3s.patches.w3schools.curriculum
 
-import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.patch.resourceFile
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
 import app.w3s.patches.w3schools.shared.AkiraRuntime
+import app.w3s.patches.w3schools.shared.AkiraToggleSpec
+import app.w3s.patches.w3schools.shared.ChunkRule
 import app.w3s.patches.w3schools.shared.Constants.CATEGORY_LEARNING
-import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
 import app.w3s.patches.w3schools.shared.Constants.IDENT
+import app.w3s.patches.w3schools.shared.JsChunkWorkspace
+import app.w3s.patches.w3schools.shared.jsChunkWorkspacePatch
 
 private val AVAILABILITY_REGEX = Regex(
     """(function $IDENT\($IDENT,$IDENT,($IDENT)\)\{let $IDENT=Math\.max\(0,Math\.floor\($IDENT\)\);if\()!\2(\)return\{sequentialBoundaryIndex:$IDENT,bonusUnlockedIndex:null,isLocked:\(\)=>!1,isAccessible:\(\)=>!0\})""",
@@ -19,6 +19,39 @@ private val AVAILABILITY_REGEX = Regex(
 private val OVERVIEW_UPSELL_REGEX = Regex(
     """(\(0,$IDENT\.jsx\)\($IDENT,\{percent:$IDENT\}\),)($IDENT)(&&\(0,$IDENT\.jsx\)\($IDENT,\{\}\))""",
 )
+
+internal val UNLOCK_CURRICULUM_TOGGLE = AkiraToggleSpec(
+    key = AkiraRuntime.KEY_UNLOCK_CURRICULUM,
+    title = "Unlock curriculum map",
+    description = "Unlock sequential lessons, exercises, checkpoints, and milestones",
+    category = CATEGORY_LEARNING,
+    defaultEnabled = true,
+)
+
+internal fun unlockCurriculumRules(): List<ChunkRule> {
+    val enabledCheck = AkiraRuntime.enabledExpr(
+        UNLOCK_CURRICULUM_TOGGLE.key,
+        UNLOCK_CURRICULUM_TOGGLE.defaultEnabled,
+    )
+    return listOf(
+        ChunkRule(
+            id = "UnlockCurriculumMap.availability",
+            prefilter = { it.contains("resolveCurriculumAvailability") },
+            regex = AVAILABILITY_REGEX,
+            transform = { match ->
+                "${match.groupValues[1]}($enabledCheck||!${match.groupValues[2]})${match.groupValues[3]}"
+            },
+        ),
+        ChunkRule(
+            id = "UnlockCurriculumMap.overviewUpsell",
+            prefilter = { it.contains("UNLOCK ALL ACTIVITIES") },
+            regex = OVERVIEW_UPSELL_REGEX,
+            transform = { match ->
+                "${match.groupValues[1]}(!$enabledCheck&&${match.groupValues[2]})${match.groupValues[3]}"
+            },
+        ),
+    )
+}
 
 @Suppress("unused")
 val unlockCurriculumMapPatch = patch(
@@ -29,46 +62,10 @@ val unlockCurriculumMapPatch = patch(
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
     category(CATEGORY_LEARNING)
 
-    dependsOn(pairipLicenseBypassPatch)
+    dependsOn(pairipLicenseBypassPatch, jsChunkWorkspacePatch)
 
     execute {
-        val chunkEntries = listApkEntries(CHUNKS_PREFIX).filter { it.endsWith(".js") }
-        val enabledCheck = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_UNLOCK_CURRICULUM)
-        var patchedCount = 0
-
-        for (entry in chunkEntries) {
-            val file = resourceFile(entry)
-            var content = file.readText()
-            var changed = false
-
-            if (content.contains("resolveCurriculumAvailability")) {
-                AVAILABILITY_REGEX.find(content)?.let { match ->
-                    content = content.replaceRange(
-                        match.range,
-                        "${match.groupValues[1]}($enabledCheck||!${match.groupValues[2]})${match.groupValues[3]}",
-                    )
-                    patchedCount++
-                    changed = true
-                }
-            }
-
-            if (content.contains("UNLOCK ALL ACTIVITIES")) {
-                OVERVIEW_UPSELL_REGEX.find(content)?.let { match ->
-                    content = content.replaceRange(
-                        match.range,
-                        "${match.groupValues[1]}(!$enabledCheck&&${match.groupValues[2]})${match.groupValues[3]}",
-                    )
-                    changed = true
-                }
-            }
-
-            if (changed) {
-                file.writeText(content)
-            }
-        }
-
-        if (patchedCount == 0) {
-            throw PatchException("Could not find resolveCurriculumAvailability in $CHUNKS_PREFIX.")
-        }
+        JsChunkWorkspace.registerToggle(UNLOCK_CURRICULUM_TOGGLE)
+        JsChunkWorkspace.registerRules(unlockCurriculumRules())
     }
 }

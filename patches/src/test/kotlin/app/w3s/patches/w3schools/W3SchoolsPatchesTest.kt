@@ -1,46 +1,76 @@
 // patches/src/test/kotlin/app/w3s/patches/w3schools/W3SchoolsPatchesTest.kt
 package app.w3s.patches.w3schools
 
+import app.morphe.patcher.patch.Option
+import app.morphe.patcher.patch.OptionException
+import app.w3s.patches.w3schools.curriculum.UNLOCK_CURRICULUM_TOGGLE
 import app.w3s.patches.w3schools.curriculum.unlockCurriculumMapPatch
+import app.w3s.patches.w3schools.energy.UNLIMITED_ENERGY_TOGGLE
 import app.w3s.patches.w3schools.energy.unlimitedEnergyPatch
+import app.w3s.patches.w3schools.misc.debug.ENABLE_DEV_TOOLS_TOGGLE
 import app.w3s.patches.w3schools.misc.debug.enableDeveloperToolsPatch
 import app.w3s.patches.w3schools.misc.gms.microGRESupportPatch
+import app.w3s.patches.w3schools.misc.notifications.DISABLE_PUSH_PROMPTS_TOGGLE
 import app.w3s.patches.w3schools.misc.notifications.disablePushPromptsPatch
 import app.w3s.patches.w3schools.misc.privacy.disableTelemetryPatch
 import app.w3s.patches.w3schools.misc.settings.akiraPatchesSettingsPatch
+import app.w3s.patches.w3schools.misc.startup.FAST_STARTUP_TOGGLE
 import app.w3s.patches.w3schools.misc.startup.fastStartupPatch
+import app.w3s.patches.w3schools.misc.ui.HIDE_UPGRADE_PROMPTS_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.hideUpgradePromptsPatch
+import app.w3s.patches.w3schools.misc.update.BYPASS_FORCED_UPDATES_TOGGLE
 import app.w3s.patches.w3schools.misc.update.bypassForcedUpdatesPatch
 import app.w3s.patches.w3schools.shared.AkiraRuntime
 import app.w3s.patches.w3schools.shared.Constants
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class W3SchoolsPatchesTest {
+    private val allToggleSpecs = listOf(
+        UNLIMITED_ENERGY_TOGGLE,
+        UNLOCK_CURRICULUM_TOGGLE,
+        BYPASS_FORCED_UPDATES_TOGGLE,
+        HIDE_UPGRADE_PROMPTS_TOGGLE,
+        ENABLE_DEV_TOOLS_TOGGLE,
+        FAST_STARTUP_TOGGLE,
+        DISABLE_PUSH_PROMPTS_TOGGLE,
+    )
+
     @Test
-    fun `all toggle specs have unique non-blank keys and copy`() {
-        val keys = AkiraRuntime.TOGGLE_SPECS.map { it.key }
+    fun `all toggle specs have unique non-blank keys, valid categories, and copy`() {
+        val keys = allToggleSpecs.map { it.key }
         assertEquals(keys.size, keys.toSet().size, "Duplicate toggle keys found")
-        for (spec in AkiraRuntime.TOGGLE_SPECS) {
+        for (spec in allToggleSpecs) {
             assertTrue(spec.key.isNotBlank())
             assertTrue(spec.title.isNotBlank())
             assertTrue(spec.description.isNotBlank())
+            assertTrue(spec.category in Constants.CATEGORY_ORDER, "Unknown category: ${spec.category}")
             assertFalse(spec.key.contains('"'))
         }
     }
 
     @Test
-    fun `enabledExpr references global helper, storage key, and default boolean`() {
+    fun `enabledExpr and bootstrapScript emit compact runtime calls and master defaults`() {
         val exprTrue = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_UNLIMITED_ENERGY, defaultEnabled = true)
-        assertTrue(exprTrue.contains(AkiraRuntime.HELPER_GLOBAL))
-        assertTrue(exprTrue.contains(AkiraRuntime.STORAGE_KEY))
-        assertTrue(exprTrue.endsWith("""("${AkiraRuntime.KEY_UNLIMITED_ENERGY}",!0)"""))
+        assertEquals(
+            """(globalThis.__w3sAkira?.g("unlimitedEnergy",!0)??!0)""",
+            exprTrue,
+        )
 
         val exprFalse = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_FAST_STARTUP, defaultEnabled = false)
-        assertTrue(exprFalse.endsWith("""("${AkiraRuntime.KEY_FAST_STARTUP}",!1)"""))
+        assertEquals(
+            """(globalThis.__w3sAkira?.g("fastStartup",!1)??!1)""",
+            exprFalse,
+        )
+
+        val bootOn = AkiraRuntime.bootstrapScript(startEnabled = true)
+        assertTrue(bootOn.contains("""k="w3s-akira-patches",d=!0"""))
+        val bootOff = AkiraRuntime.bootstrapScript(startEnabled = false)
+        assertTrue(bootOff.contains("""k="w3s-akira-patches",d=!1"""))
     }
 
     @Test
@@ -63,7 +93,7 @@ class W3SchoolsPatchesTest {
             assertNotNull(p.name, "Patch name must not be null")
             assertNotNull(p.description, "Patch ${p.name} description must not be null")
             assertNotNull(p.category, "Patch ${p.name} category must not be null")
-            assertTrue(p.category!!.isNotBlank(), "Patch ${p.name} category must not be blank")
+            assertTrue(p.category in Constants.CATEGORY_ORDER, "Patch ${p.name} has unknown category ${p.category}")
             val compat = p.compatibility
             assertNotNull(compat, "Patch ${p.name} compatibility must not be null")
             assertTrue(
@@ -71,5 +101,39 @@ class W3SchoolsPatchesTest {
                 "Patch ${p.name} must target ${Constants.W3S_PACKAGE_NAME}",
             )
         }
+    }
+
+    @Test
+    fun `patch options expose defaults and enforce validators`() {
+        @Suppress("UNCHECKED_CAST")
+        val vendorOpt = microGRESupportPatch.options["gmsCoreVendorGroupId"] as Option<String>
+        assertEquals("app.revanced", vendorOpt.default)
+        try {
+            vendorOpt.value = "org.microg"
+            assertEquals("org.microg", vendorOpt.value)
+            assertFailsWith<OptionException.ValueValidationException> {
+                vendorOpt.value = "not valid package!"
+            }
+        } finally {
+            vendorOpt.reset()
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        val startOpt = akiraPatchesSettingsPatch.options["startEnabled"] as Option<Boolean>
+        assertEquals(true, startOpt.default)
+
+        @Suppress("UNCHECKED_CAST")
+        val titleOpt = akiraPatchesSettingsPatch.options["menuTitle"] as Option<String>
+        assertEquals("Akira patches", titleOpt.default)
+        try {
+            assertFailsWith<OptionException.ValueValidationException> {
+                titleOpt.value = "   "
+            }
+        } finally {
+            titleOpt.reset()
+        }
+
+        assertEquals(true, disableTelemetryPatch.options["disableMetaSdk"].default)
+        assertEquals(true, disableTelemetryPatch.options["disableRevenueCatTelemetry"].default)
     }
 }
