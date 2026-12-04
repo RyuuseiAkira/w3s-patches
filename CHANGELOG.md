@@ -1,3 +1,9 @@
+## [1.3.0-dev.4](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.3...v1.3.0-dev.4) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* preserve Akira patches on logout, add categories, modal polish, and tests ([536d49d](https://github.com/RyuuseiAkira/w3s-patches/commit/536d49d3ac576835d7dd070fc4cec5115e64c9d9))
+
 ## [1.3.0-dev.3](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.2...v1.3.0-dev.3) (2026-12-04)
 
 ### ✨ New Features
