@@ -31,13 +31,21 @@ CHUNKS_PREFIX = "assets/public/_next/static/chunks/"
 JS_PATCH_FILES = {
     "UnlimitedEnergyPatch.kt": "energy/UnlimitedEnergyPatch.kt",
     "UnlockCurriculumMapPatch.kt": "curriculum/UnlockCurriculumMapPatch.kt",
+    "CopyCodeButtonPatch.kt": "learning/CopyCodeButtonPatch.kt",
+    "QuizStudyHelperPatch.kt": "learning/QuizStudyHelperPatch.kt",
     "BypassForcedUpdatesPatch.kt": "misc/update/BypassForcedUpdatesPatch.kt",
     "HideUpgradePromptsPatch.kt": "misc/ui/HideUpgradePromptsPatch.kt",
+    "SkipOnboardingToursPatch.kt": "misc/ui/SkipOnboardingToursPatch.kt",
+    "UnlockAdventCalendarPatch.kt": "misc/seasonal/UnlockAdventCalendarPatch.kt",
     "EnableDeveloperToolsPatch.kt": "misc/debug/EnableDeveloperToolsPatch.kt",
     "FastStartupPatch.kt": "misc/startup/FastStartupPatch.kt",
     "DisablePushPromptsPatch.kt": "misc/notifications/DisablePushPromptsPatch.kt",
     "AkiraPatchesSettingsPatch.kt": "misc/settings/AkiraPatchesSettingsPatch.kt",
 }
+
+OPTIONAL_LEGACY_JS_PREFIXES = (
+    "UnlockAdventCalendarPatch.kt.",
+)
 
 OPTIONAL_DEX_FINGERPRINTS = {
     "PairipConnectToLicensingServiceFingerprint",
@@ -503,6 +511,138 @@ def verify(target_path: Path) -> int:
                     content = replace_match(content, md, f"{md.group(1)}!{en_hu}&&{md.group(2)}{md.group(3)}")
                     hits["HideUpgradePromptsPatch.kt.DUEL_GO_UNLIMITED_REGEX"].append(name)
                     changed = True
+            if "Unlock quests" in content:
+                mdq = rx_hu["DAILY_QUESTS_UPSELL_REGEX"].search(content)
+                if mdq:
+                    content = replace_match(content, mdq, f"!{en_hu}&&{mdq.group(1)}")
+                    hits["HideUpgradePromptsPatch.kt.DAILY_QUESTS_UPSELL_REGEX"].append(name)
+                    changed = True
+            if "redirectWebToPathfinderBilling" in content and "ChevronRightIcon" in content and '"Billing"' in content:
+                msb = rx_hu["SETTINGS_BILLING_BUTTON_REGEX"].search(content)
+                if msb:
+                    content = replace_match(content, msb, f"!{en_hu}&&{msb.group(1)}")
+                    hits["HideUpgradePromptsPatch.kt.SETTINGS_BILLING_BUTTON_REGEX"].append(name)
+                    changed = True
+
+            # CopyCodeButtonPatch
+            rx_cc = rx_by_patch["CopyCodeButtonPatch.kt"]
+            en_cc = akira_enabled_expr("copyCodeButton")
+            if "QUESTION_CODE_BLOCK_CSS" in content and "question-code-theme question-code-block" in content:
+                mcc = rx_cc["CODE_PANEL_AND_BLOCK_REGEX"].search(content)
+                if mcc:
+                    panel_fn, ch_arg, _, cls_arg, bcls_arg, jsx_m, cn_m, p_cls, css_v, blk_fn, code_a, blbl_a, bcls_a, pr_a, lg_a, wr_a, nl_v, nl_f, hl_v, r_m, hl_f = (
+                        mcc.group(i) for i in range(1, 22)
+                    )
+                    rep_cc = (
+                        f'function {panel_fn}({{children:{ch_arg},label:__lbl="CODE",className:{cls_arg},bodyClassName:{bcls_arg},copyText:__cp}}){{'
+                        f'let __ref=(0,{r_m}.useRef)(null),[__ok,__setOk]=(0,{r_m}.useState)(!1),'
+                        f'__fb=(__t,__done)=>{{try{{let __ta=document.createElement("textarea");__ta.value=__t,__ta.style.cssText="position:fixed;left:-9999px;opacity:0",document.body.appendChild(__ta),__ta.select(),document.execCommand("copy"),__ta.remove(),__done()}}catch{{}}}},'
+                        f'__copy=()=>{{let __t="string"==typeof __cp?__cp:__ref.current?.querySelector("pre,code")?.innerText||"";if(!__t)return;let __done=()=>{{__setOk(!0),window.setTimeout(()=>__setOk(!1),1400)}};navigator.clipboard?.writeText?navigator.clipboard.writeText(__t).then(__done,()=>__fb(__t,__done)):__fb(__t,__done)}};'
+                        f'return(0,{jsx_m}.jsxs)("div",{{ref:__ref,className:(0,{cn_m}.cn)("question-code-theme question-code-block {p_cls}",{cls_arg}),'
+                        f'children:[(0,{jsx_m}.jsx)("style",{{dangerouslySetInnerHTML:{{__html:{css_v}}}}}),'
+                        f'(0,{jsx_m}.jsxs)("div",{{className:"flex items-center gap-2.5 bg-[color:var(--browser-chrome-bg)] px-2.5 py-1",'
+                        f'children:[(0,{jsx_m}.jsx)("div",{{className:"flex-1"}}),'
+                        f'__lbl&&(0,{jsx_m}.jsx)("div",{{className:"rounded-full bg-[color:var(--browser-chrome-url-bg)] px-2.5 py-[2px]",'
+                        f'children:(0,{jsx_m}.jsx)("span",{{className:"block truncate font-mono text-[10px] leading-4 text-[color:var(--browser-chrome-url-text)]",children:__lbl}})}}),'
+                        f'{en_cc}&&(0,{jsx_m}.jsx)("button",{{type:"button",onClick:__copy,"aria-label":"Copy code",'
+                        f'className:"rounded-full bg-[color:var(--browser-chrome-url-bg)] px-2.5 py-[2px] font-mono text-[10px] leading-4 text-[color:var(--browser-chrome-url-text)] active:opacity-70",'
+                        f'children:__ok?"COPIED":"COPY"}})]}}),'
+                        f'(0,{jsx_m}.jsx)("div",{{className:(0,{cn_m}.cn)("overflow-auto p-3 font-mono text-sm leading-6 text-[color:var(--code-viewer-text)]",{bcls_arg}),children:{ch_arg}}})]}})}}'
+                        f'function {blk_fn}({{code:{code_a},label:{blbl_a}="CODE",className:{bcls_a},pretty:{pr_a}=!0,language:{lg_a},wrap:{wr_a}=!0}}){{'
+                        f'let {nl_v}={nl_f}({lg_a}),{hl_v}=(0,{r_m}.useMemo)(()=>{hl_f}({code_a},{pr_a},{nl_v}),[{code_a},{pr_a},{nl_v}]);'
+                        f'return(0,{jsx_m}.jsx)({panel_fn},{{label:{blbl_a},className:{bcls_a},bodyClassName:"p-0",copyText:{code_a},'
+                    )
+                    content = replace_match(content, mcc, rep_cc)
+                    hits["CopyCodeButtonPatch.kt.CODE_PANEL_AND_BLOCK_REGEX"].append(name)
+                    changed = True
+
+            # QuizStudyHelperPatch
+            rx_qh = rx_by_patch["QuizStudyHelperPatch.kt"]
+            en_qh = akira_enabled_expr("quizStudyHelper")
+            if "isAnswerRevealed:" in content and "Wrong Answer" in content:
+                m_ft = rx_qh["QUIZ_FOOTER_PRE_SUBMIT_REGEX"].search(content)
+                if m_ft:
+                    p1, st_a, lw_a, slw_a, sa_a, jsx_m, post_b = (m_ft.group(i) for i in range(1, 8))
+                    pre_bar = (
+                        f'{en_qh}&&("disabled"==={st_a}||"enabled"==={st_a})&&({sa_a}||{slw_a}&&{lw_a})&&'
+                        f'(0,{jsx_m}.jsxs)("div",{{className:"flex w-full items-center justify-end gap-1",children:['
+                        f'{sa_a}&&(0,{jsx_m}.jsx)("button",{{type:"button",onClick:{sa_a},className:"rounded-sm bg-transparent px-3 py-1",children:(0,{jsx_m}.jsx)("p",{{className:"font-mono text-sm font-normal leading-5 text-[color:var(--base-text-muted)]",children:"Fill answer"}})}}),'
+                        f'{slw_a}&&{lw_a}&&(0,{jsx_m}.jsx)("button",{{type:"button",onClick:{lw_a},className:"rounded-sm bg-transparent px-3 py-1",children:(0,{jsx_m}.jsx)("p",{{className:"font-mono text-sm font-normal leading-5 text-[color:var(--base-text-muted)]",children:"Learn why"}})}})]}}),'
+                    )
+                    content = replace_match(content, m_ft, f"{p1}{pre_bar}{post_b}")
+                    hits["QuizStudyHelperPatch.kt.QUIZ_FOOTER_PRE_SUBMIT_REGEX"].append(name)
+                    changed = True
+            if "isAnswerRevealed:" in content and "onShowAnswer:" in content:
+                m_rs = rx_qh["QUIZ_RESET_SETTERS_REGEX"].search(content)
+                if m_rs:
+                    orig, set_s, set_m, set_o, set_b = m_rs.group(1), m_rs.group(6), m_rs.group(7), m_rs.group(8), m_rs.group(9)
+                    fill_fn = (
+                        f'{orig},__akiraFill=(__q,__iI)=>{{'
+                        f'if("fill-in-blank"===__q.type)return {set_b}(__iI(__q)),!0;'
+                        f'if("multiple-choice"===__q.type)return __q.correctAnswers?{set_m}([...__q.correctAnswers]):{set_s}(__q.correctAnswer),!0;'
+                        f'if("locate-error-line"===__q.type)return {set_s}(__q.correctAnswer),!0;'
+                        f'if("spot-the-error"===__q.type)return {set_s}(__q.correctTokenIndex),!0;'
+                        f'if("put-in-order"===__q.type)return {set_o}([...__q.correctOrder]),!0;'
+                        f'return!1}}'
+                    )
+                    content = replace_match(content, m_rs, fill_fn)
+                    hits["QuizStudyHelperPatch.kt.QUIZ_RESET_SETTERS_REGEX"].append(name)
+                    changed = True
+                m_sa = rx_qh["QUIZ_ON_SHOW_ANSWER_REGEX"].search(content)
+                if m_sa:
+                    p1, hc_v, rw_f, stk, q_v, rev_v, sb_f, dr_r, sr_f, fb_f, bl_v = (m_sa.group(i) for i in range(1, 12))
+                    h_js = (
+                        f'"lesson"!=={q_v}.type?()=>{{'
+                        f'if(!{hc_v}){{__akiraFill({q_v},{fb_f});return}}'
+                        f'if("fill-in-blank"==={q_v}.type){{if({rev_v}){{{sb_f}({dr_r}.current),{sr_f}(!1);return}}{dr_r}.current={bl_v},{sb_f}({fb_f}({q_v})),{sr_f}(!0);return}}'
+                        f'if({rev_v}){{{rw_f}(),{sr_f}(!1);return}}'
+                        f'__akiraFill({q_v},{fb_f}),{sr_f}(!0)}}:void 0'
+                    )
+                    content = replace_match(content, m_sa, f"{p1}({en_qh}?{h_js}:({stk}))")
+                    hits["QuizStudyHelperPatch.kt.QUIZ_ON_SHOW_ANSWER_REGEX"].append(name)
+                    changed = True
+
+            # SkipOnboardingToursPatch
+            rx_st = rx_by_patch["SkipOnboardingToursPatch.kt"]
+            en_st = akira_enabled_expr("skipOnboardingTours")
+            if "HOME_TOUR_SEEN_PREFIX" in content and "useEffect" in content:
+                m_ht = rx_st["HOME_TOUR_EFFECT_REGEX"].search(content)
+                if m_ht:
+                    content = replace_match(content, m_ht, f"{m_ht.group(1)}{en_st}||{m_ht.group(2)}{m_ht.group(3)}")
+                    hits["SkipOnboardingToursPatch.kt.HOME_TOUR_EFFECT_REGEX"].append(name)
+                    changed = True
+            if "CHEST_DIALOG_SEEN_PREFIX" in content and "WELCOME_CHEST_SEEN_PREFIX" in content:
+                m_mc = rx_st["MAP_CHEST_DIALOG_REGEX"].search(content)
+                if m_mc:
+                    content = replace_match(content, m_mc, f"{m_mc.group(1)}if({en_st})return;{m_mc.group(2)}")
+                    hits["SkipOnboardingToursPatch.kt.MAP_CHEST_DIALOG_REGEX"].append(name)
+                    changed = True
+            if "duelIntroSeen" in content and "STORAGE_KEYS" in content:
+                m_di = rx_st["DUEL_INTRO_MODAL_REGEX"].search(content)
+                if m_di:
+                    content = replace_match(content, m_di, f"{m_di.group(1)}!{en_st}&&{m_di.group(2)}{m_di.group(3)}")
+                    hits["SkipOnboardingToursPatch.kt.DUEL_INTRO_MODAL_REGEX"].append(name)
+                    changed = True
+
+            # UnlockAdventCalendarPatch (1.0.11+)
+            rx_ad = rx_by_patch["UnlockAdventCalendarPatch.kt"]
+            en_ad = akira_enabled_expr("unlockAdventCalendar")
+            if "w3s-advent-dev-date" in content:
+                m_ad1 = rx_ad["ADVENT_DEV_DATE_REGEX"].search(content)
+                if m_ad1:
+                    content = replace_match(content, m_ad1, f"{m_ad1.group(1)}!{en_ad}&&{m_ad1.group(2)}{m_ad1.group(3)}")
+                    hits["UnlockAdventCalendarPatch.kt.ADVENT_DEV_DATE_REGEX"].append(name)
+                    changed = True
+            if "isAdventVisible" in content and "getAdventDecemberDay" in content:
+                m_ad2 = rx_ad["ADVENT_DECEMBER_DAY_REGEX"].search(content)
+                if m_ad2:
+                    content = replace_match(
+                        content,
+                        m_ad2,
+                        f"{m_ad2.group(1)}{m_ad2.group(3)}?({en_ad}?Math.min(24,{m_ad2.group(2)}.getDate()):null):{m_ad2.group(4)}",
+                    )
+                    hits["UnlockAdventCalendarPatch.kt.ADVENT_DECEMBER_DAY_REGEX"].append(name)
+                    changed = True
 
             # EnableDeveloperToolsPatch
             rx_dt = rx_by_patch["EnableDeveloperToolsPatch.kt"]
@@ -546,6 +686,12 @@ def verify(target_path: Path) -> int:
                 if mdp:
                     content = replace_match(content, mdp, f"{mdp.group(1)}if({en_dp})return;{mdp.group(2)}")
                     hits["DisablePushPromptsPatch.kt.PUSH_PERMISSION_EFFECT_REGEX"].append(name)
+                    changed = True
+            if "syncReminders" in content and "cancelLocalNotifications" in content:
+                mlr = rx_dp["LOCAL_REMINDERS_SYNC_REGEX"].search(content)
+                if mlr:
+                    content = replace_match(content, mlr, f"{mlr.group(1)}{en_dp}||{mlr.group(4)}{mlr.group(5)}")
+                    hits["DisablePushPromptsPatch.kt.LOCAL_REMINDERS_SYNC_REGEX"].append(name)
                     changed = True
 
             # Akira logout preservation rules
@@ -671,16 +817,18 @@ def verify(target_path: Path) -> int:
 
     failures: list[str] = []
     print(f"Target: {target_path} ({len(chunk_entries)} JS chunks, {len(dex_entries)} DEX files)")
+    has_advent = any("isAdventVisible" in text for text in all_chunks.values())
     print("\n[JS Matcher & Bootstrap Audit]")
     for key, matched in hits.items():
-        status = "OK" if matched else "MISS"
+        legacy_optional = (not has_advent) and key.startswith(OPTIONAL_LEGACY_JS_PREFIXES)
+        status = "OK" if matched else ("OPT" if legacy_optional else "MISS")
         print(f"  {status:4s} {key}: {len(matched)} -> {matched}")
-        if not matched:
+        if not matched and not legacy_optional:
             failures.append(f"JS matcher had 0 hits: {key}")
 
     print(f"\n[Akira Toggle Specs]\n  OK   loaded {len(toggle_specs)} specs directly from patch sources: {[s['key'] for s in toggle_specs]}")
-    if len(toggle_specs) != 7:
-        failures.append(f"Expected 7 AkiraToggleSpec definitions, found {len(toggle_specs)}")
+    if len(toggle_specs) != 11:
+        failures.append(f"Expected 11 AkiraToggleSpec definitions, found {len(toggle_specs)}")
 
     syntax_errors = run_js_syntax_and_runtime_check(patched_chunks)
     if syntax_errors:

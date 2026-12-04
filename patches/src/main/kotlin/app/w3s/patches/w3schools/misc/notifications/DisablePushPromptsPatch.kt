@@ -17,10 +17,14 @@ private val PUSH_PERMISSION_EFFECT_REGEX = Regex(
         """(?=let $IDENT=!1;return\(async\(\)=>\{\(0,$IDENT\.w3sConsoleLog\)\("Requesting push notification permissions"\))""",
 )
 
+private val LOCAL_REMINDERS_SYNC_REGEX = Regex(
+    """(!($IDENT)\.Capacitor\.isNativePlatform\(\)\)return;let\{userId:($IDENT)\}=$IDENT;if\()(!\3)(\)return void await ($IDENT)\(\);)""",
+)
+
 internal val DISABLE_PUSH_PROMPTS_TOGGLE = AkiraToggleSpec(
     key = AkiraRuntime.KEY_DISABLE_PUSH_PROMPTS,
-    title = "Disable push prompts",
-    description = "Suppress startup push permission prompts and token uploads",
+    title = "Disable push & reminders",
+    description = "Suppress startup push prompts, token uploads, and local reminder nags",
     category = CATEGORY_PRIVACY,
     defaultEnabled = true,
     requiresReload = true,
@@ -40,13 +44,21 @@ internal fun disablePushPromptsRules(): List<ChunkRule> {
                 "${match.groupValues[1]}if($enabledCheck)return;${match.groupValues[2]}"
             },
         ),
+        ChunkRule(
+            id = "DisablePushPrompts.localRemindersSync",
+            prefilter = { it.contains("syncReminders") && it.contains("cancelLocalNotifications") },
+            regex = LOCAL_REMINDERS_SYNC_REGEX,
+            transform = { match ->
+                "${match.groupValues[1]}$enabledCheck||${match.groupValues[4]}${match.groupValues[5]}"
+            },
+        ),
     )
 }
 
 @Suppress("unused")
 val disablePushPromptsPatch = patch(
     name = "Disable push notification prompts",
-    description = "Prevents startup push notification permission prompts and device-token registration on sideloaded builds. Trade-off: remote push notifications will not be received. Can be toggled on/off in Settings -> Akira patches.",
+    description = "Prevents startup push notification permission prompts, device-token registration, and local streak/energy reminder nags on sideloaded builds. Trade-off: push and local reminders will not be received. Can be toggled on/off in Settings -> Akira patches.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)

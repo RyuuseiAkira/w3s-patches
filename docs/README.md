@@ -26,9 +26,13 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 | **Akira patches menu** | Interface | On (`true`) | In-app Settings UI *(options: `startEnabled`, `menuTitle`)* | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [akira-patches-menu.md](akira-patches-menu.md) |
 | **Unlimited energy** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [unlimited-energy.md](unlimited-energy.md) |
 | **Unlock curriculum map** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [unlock-curriculum-map.md](unlock-curriculum-map.md) |
+| **Copy code button** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [copy-code-button.md](copy-code-button.md) |
+| **Quiz study helper** | Learning | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [quiz-study-helper.md](quiz-study-helper.md) |
 | **Bypass forced updates** | System | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [bypass-forced-updates.md](bypass-forced-updates.md) |
 | **Disable tracking and analytics** | Privacy | On (`true`) | Build-time only *(options: `disableMetaSdk`, `disableRevenueCatTelemetry`)* | Enabled | `pairipLicenseBypassPatch` | [disable-telemetry.md](disable-telemetry.md) |
 | **Hide upgrade prompts** | Interface | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [hide-upgrade-prompts.md](hide-upgrade-prompts.md) |
+| **Skip onboarding tours** | Interface | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [skip-onboarding-tours.md](skip-onboarding-tours.md) |
+| **Unlock Lynx Advent calendar** | Interface | Off (`false`) | Settings → Akira patches *(1.0.11+)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [unlock-advent-calendar.md](unlock-advent-calendar.md) |
 | **Enable developer tools** | System | Off (`false`) | Settings → Akira patches *(screens)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [enable-developer-tools.md](enable-developer-tools.md) |
 | **Fast startup** | System | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [fast-startup.md](fast-startup.md) |
 | **Disable push notification prompts** | Privacy | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [disable-push-prompts.md](disable-push-prompts.md) |
@@ -41,11 +45,15 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 - **[Akira patches menu](akira-patches-menu.md)** — Native-styled **Profile → Settings → Akira patches** modal with master and per-patch runtime switches.
 - **[Unlimited energy](unlimited-energy.md)** — `user-energy` JS stubs plus unlimited infinity UI across `/energy`, top bar, curriculum header, and profile.
 - **[Unlock curriculum map](unlock-curriculum-map.md)** — `resolveCurriculumAvailability` unlock for lessons, chapter exercises, checkpoints, and milestones, plus removal of `/course-overview` unlock upsells.
+- **[Copy code button](copy-code-button.md)** — One-tap `COPY` / `COPIED` button in lesson and quiz code block headers.
+- **[Quiz study helper](quiz-study-helper.md)** — Pre-submit **Fill answer** + **Learn why** controls and post-submit **Show answer** across all 5 quiz question types (`default = false`).
 - **[Bypass forced updates](bypass-forced-updates.md)** — Neutralizes remote `minimumClientBuild` blocking in `W3SAppUpdateProvider` and Play in-app review prompts.
 - **[Disable tracking and analytics](disable-telemetry.md)** — Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer collection, and RevenueCat diagnostic/event uploads.
-- **[Hide upgrade prompts](hide-upgrade-prompts.md)** — Removes remaining free-user upsell banners on `/streak` and `/duel`.
+- **[Hide upgrade prompts](hide-upgrade-prompts.md)** — Removes free-user upsell banners on `/streak`, `/duel`, `/daily-quests`, and the Settings Billing row.
+- **[Skip onboarding tours](skip-onboarding-tours.md)** — Suppresses Home/Advent spotlight tours, map chest popups, and the Code Duel battle intro modal (`default = false`).
+- **[Unlock Lynx Advent calendar](unlock-advent-calendar.md)** — Unlocks the 24-door `/advent` tab year-round and enables `w3s-advent-dev-date` on `1.0.11+` (`default = false`).
 - **[Enable developer tools](enable-developer-tools.md)** — Exposes built-in `/billing-debug` and `/devconsole` tools in Settings and enables Android WebView remote debugging (`chrome://inspect`).
 - **[Fast startup](fast-startup.md)** — Boots immediately from cached `w3s-mobile-app-config` and refreshes in the background (`default = false`).
-- **[Disable push notification prompts](disable-push-prompts.md)** — Suppresses startup push notification permission prompts and `/core-api/register-device-endpoint` token uploads (`default = false`).
+- **[Disable push notification prompts](disable-push-prompts.md)** — Suppresses startup push notification prompts, token uploads, and local reminder nags (`default = false`).
 - **[MicroG-RE support](microg-re-support.md)** — Dalvik bytecode stubs, string/authority rewrites, Android 14+ Credential Manager routing, and manifest spoofing for `app.revanced.android.gms`.
 - **[Pairip bypass & client/server boundaries](pairip-and-limitations.md)** — Internal Pairip startup license bypass and which W3Schools features remain server-enforced.

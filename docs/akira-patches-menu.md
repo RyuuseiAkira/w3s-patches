@@ -20,9 +20,9 @@ Inside **Akira patches**, users can:
 
 - Toggle a **Master switch (`Enable Akira patches`)** to temporarily disable/re-enable all runtime JS patches at once (dimming individual rows when off).
 - Toggle each installed JS patch individually (grouped by category, with `(reload)` hints for cold-start hooks) without rebuilding or reinstalling the APK:
-  - **Learning:** Unlimited energy (`unlimitedEnergy`), Unlock curriculum map (`unlockCurriculum`)
-  - **Interface:** Hide upgrade prompts (`hideUpgradePrompts`)
-  - **Privacy:** Disable push prompts (`disablePushPrompts`)
+  - **Learning:** Unlimited energy (`unlimitedEnergy`), Unlock curriculum map (`unlockCurriculum`), Copy code button (`copyCodeButton`), Quiz study helper (`quizStudyHelper`)
+  - **Interface:** Hide upgrade prompts (`hideUpgradePrompts`), Skip onboarding tours (`skipOnboardingTours`), Unlock Lynx Advent calendar (`unlockAdventCalendar`)
+  - **Privacy:** Disable push & reminders (`disablePushPrompts`)
   - **System:** Bypass forced updates (`bypassForcedUpdates`), Developer tools (`enableDevTools`), Fast startup (`fastStartup`)
 - Tap **Reset defaults** to clear custom overrides back to patch defaults, or **Apply & reload** (`window.location.reload()`) so cached screens and React state immediately reflect toggled settings.
 

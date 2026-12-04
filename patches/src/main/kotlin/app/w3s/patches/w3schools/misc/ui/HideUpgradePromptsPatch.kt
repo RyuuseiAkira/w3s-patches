@@ -20,10 +20,18 @@ private val DUEL_GO_UNLIMITED_REGEX = Regex(
     """(,)($IDENT)(&&\(0,$IDENT\.jsx\)\("button",\{type:"button",onClick:$IDENT,className:"[^"]*",children:"Go unlimited"\}\))""",
 )
 
+private val DAILY_QUESTS_UPSELL_REGEX = Regex(
+    """(\(0,$IDENT\.jsx\)\("button",\{type:"button",onClick:$IDENT,className:"[^"]*",children:"Unlock quests"\}\))""",
+)
+
+private val SETTINGS_BILLING_BUTTON_REGEX = Regex(
+    """(\(0,($IDENT)\.jsxs\)\("button",\{type:"button",onClick:\(\)=>\{\(0,$IDENT\.redirectWebToPathfinderBilling\)\(\)\|\|$IDENT\.push\("/billing/"\)\},className:$IDENT,style:$IDENT,children:\[\(0,\2\.jsx\)\("span",\{className:$IDENT,children:"Billing"\}\),\(0,\2\.jsx\)\($IDENT\.ChevronRightIcon,\{\}\)\]\}\))""",
+)
+
 internal val HIDE_UPGRADE_PROMPTS_TOGGLE = AkiraToggleSpec(
     key = AkiraRuntime.KEY_HIDE_UPGRADE_PROMPTS,
     title = "Hide upgrade prompts",
-    description = "Hide Explore plans and Go unlimited upsell banners",
+    description = "Hide Explore plans, Go unlimited, Unlock quests, and Settings Billing prompts",
     category = CATEGORY_INTERFACE,
     defaultEnabled = true,
 )
@@ -50,13 +58,34 @@ internal fun hideUpgradePromptsRules(): List<ChunkRule> {
                 "${match.groupValues[1]}!$enabledCheck&&${match.groupValues[2]}${match.groupValues[3]}"
             },
         ),
+        ChunkRule(
+            id = "HideUpgradePrompts.dailyQuestsUpsell",
+            prefilter = { it.contains("Unlock quests") },
+            regex = DAILY_QUESTS_UPSELL_REGEX,
+            transform = { match ->
+                "!$enabledCheck&&${match.groupValues[1]}"
+            },
+        ),
+        ChunkRule(
+            id = "HideUpgradePrompts.settingsBillingButton",
+            prefilter = {
+                it.contains("redirectWebToPathfinderBilling") &&
+                    it.contains("ChevronRightIcon") &&
+                    it.contains("\"Billing\"")
+            },
+            regex = SETTINGS_BILLING_BUTTON_REGEX,
+            transform = { match ->
+                // No outer parens so AkiraPatchesSettingsPatch's post-processor can append the sibling menu row directly after it.
+                "!$enabledCheck&&${match.groupValues[1]}"
+            },
+        ),
     )
 }
 
 @Suppress("unused")
 val hideUpgradePromptsPatch = patch(
     name = "Hide upgrade prompts",
-    description = "Hides the Explore plans upsell card on the Streak screen and the Go unlimited link in Code Duel. Can be toggled on/off in Settings -> Akira patches.",
+    description = "Hides the Explore plans upsell card on Streak, Go unlimited in Code Duel, Unlock quests in Daily Quests, and the Billing row in Settings. Can be toggled on/off in Settings -> Akira patches.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)

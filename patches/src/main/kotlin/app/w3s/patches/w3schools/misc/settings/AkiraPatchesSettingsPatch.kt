@@ -177,7 +177,7 @@ internal fun akiraSettingsModalPostProcessor(
 @Suppress("unused")
 val akiraPatchesSettingsPatch = patch(
     name = "Akira patches menu",
-    description = "Adds an \"Akira patches\" menu in Profile -> Settings matching the app UI to toggle installed JS patches (Unlimited energy, Unlock curriculum map, Bypass forced updates, Hide upgrade prompts, Enable developer tools, Fast startup, Disable push notification prompts) on/off at runtime.",
+    description = "Adds an \"Akira patches\" menu in Profile -> Settings matching the app UI to toggle installed JS patches (Unlimited energy, Unlock curriculum map, Copy code button, Quiz study helper, Bypass forced updates, Hide upgrade prompts, Skip onboarding tours, Unlock Lynx Advent calendar, Enable developer tools, Fast startup, Disable push notification prompts) on/off at runtime.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)

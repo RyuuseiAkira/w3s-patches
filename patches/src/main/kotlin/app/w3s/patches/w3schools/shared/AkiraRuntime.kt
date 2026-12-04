@@ -22,6 +22,10 @@ internal object AkiraRuntime {
     const val KEY_ENABLE_DEV_TOOLS = "enableDevTools"
     const val KEY_FAST_STARTUP = "fastStartup"
     const val KEY_DISABLE_PUSH_PROMPTS = "disablePushPrompts"
+    const val KEY_COPY_CODE_BUTTON = "copyCodeButton"
+    const val KEY_QUIZ_STUDY_HELPER = "quizStudyHelper"
+    const val KEY_SKIP_ONBOARDING_TOURS = "skipOnboardingTours"
+    const val KEY_UNLOCK_ADVENT_CALENDAR = "unlockAdventCalendar"
 
     fun jsEscape(value: String): String = buildString(value.length + 8) {
         for (ch in value) {

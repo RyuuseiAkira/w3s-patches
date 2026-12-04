@@ -6,16 +6,24 @@ import app.w3s.patches.w3schools.curriculum.UNLOCK_CURRICULUM_TOGGLE
 import app.w3s.patches.w3schools.curriculum.unlockCurriculumRules
 import app.w3s.patches.w3schools.energy.UNLIMITED_ENERGY_TOGGLE
 import app.w3s.patches.w3schools.energy.unlimitedEnergyRules
+import app.w3s.patches.w3schools.learning.COPY_CODE_BUTTON_TOGGLE
+import app.w3s.patches.w3schools.learning.QUIZ_STUDY_HELPER_TOGGLE
+import app.w3s.patches.w3schools.learning.copyCodeButtonRules
+import app.w3s.patches.w3schools.learning.quizStudyHelperRules
 import app.w3s.patches.w3schools.misc.debug.ENABLE_DEV_TOOLS_TOGGLE
 import app.w3s.patches.w3schools.misc.debug.enableDeveloperToolsRules
 import app.w3s.patches.w3schools.misc.notifications.DISABLE_PUSH_PROMPTS_TOGGLE
 import app.w3s.patches.w3schools.misc.notifications.disablePushPromptsRules
+import app.w3s.patches.w3schools.misc.seasonal.UNLOCK_ADVENT_CALENDAR_TOGGLE
+import app.w3s.patches.w3schools.misc.seasonal.unlockAdventCalendarRules
 import app.w3s.patches.w3schools.misc.settings.akiraLogoutPreserveRules
 import app.w3s.patches.w3schools.misc.settings.akiraSettingsModalPostProcessor
 import app.w3s.patches.w3schools.misc.startup.FAST_STARTUP_TOGGLE
 import app.w3s.patches.w3schools.misc.startup.fastStartupRules
 import app.w3s.patches.w3schools.misc.ui.HIDE_UPGRADE_PROMPTS_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.SKIP_ONBOARDING_TOURS_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.hideUpgradePromptsRules
+import app.w3s.patches.w3schools.misc.ui.skipOnboardingToursRules
 import app.w3s.patches.w3schools.misc.update.BYPASS_FORCED_UPDATES_TOGGLE
 import app.w3s.patches.w3schools.misc.update.bypassForcedUpdatesRules
 import app.w3s.patches.w3schools.shared.AkiraRuntime
@@ -42,20 +50,37 @@ class JsChunkEngineTest {
             """const T={key:"energy",label:"Energy",href:"/energy",icon:r&&!o?(0,j.jsx)(X,{}):r?(0,j.jsx)(I.EnergyTopBarBatteryIcon,{chargeCount:e.chargeCount}):(0,j.jsx)(I.BatteryIcon,{}),value:r&&!o?(0,j.jsx)("span",{className:"a"}):r?e.currentEnergy:(0,j.jsx)(I.InfinityIcon,{})};""" +
             """const H=a?b?(0,j.jsxs)(j.Fragment,{children:[(0,j.jsx)("div",{className:"c",children:(0,j.jsx)(I.EnergyTopBarBatteryIcon,{chargeCount:e.chargeCount})}),(0,j.jsx)("p",{className:"p",children:e.currentEnergy})]}):(0,j.jsx)(S,{}):(0,j.jsxs)(j.Fragment,{children:[(0,j.jsx)("div",{className:"c",children:(0,j.jsx)(I.BatteryIcon,{})}),(0,j.jsx)("p",{className:"p",children:(0,j.jsx)(I.InfinityIcon,{})})]});""" +
             """const R=(0,j.jsx)("div",{title:"Energy charges",children:r?e?e.currentEnergy:(0,j.jsx)(I.InfinityIcon,{}):null});""",
+        "${CHUNKS_PREFIX}codeblock.js" to
+            """const QUESTION_CODE_BLOCK_CSS="";""" +
+            """function d({children:e,label:n="CODE",className:a,bodyClassName:r}){return(0,t.jsxs)("div",{className:(0,s.cn)("question-code-theme question-code-block flex w-full",a),children:[(0,t.jsx)("style",{dangerouslySetInnerHTML:{__html:o}}),(0,t.jsxs)("div",{className:"flex items-center gap-2.5 bg-[color:var(--browser-chrome-bg)] px-2.5 py-1",children:[(0,t.jsx)("div",{className:"flex-1"}),n&&(0,t.jsx)("div",{className:"rounded-full bg-[color:var(--browser-chrome-url-bg)] px-2.5 py-[2px]",children:(0,t.jsx)("span",{className:"block truncate font-mono text-[10px] leading-4 text-[color:var(--browser-chrome-url-text)]",children:n})})]}),(0,t.jsx)("div",{className:(0,s.cn)("overflow-auto p-3 font-mono text-sm leading-6 text-[color:var(--code-viewer-text)]",r),children:e})]})}""" +
+            """function g({code:e,label:a="CODE",className:r,pretty:i=!0,language:s,wrap:o=!0}){let g=l(s),u=(0,n.useMemo)(()=>c(e,i,g),[e,i,g]);return(0,t.jsx)(d,{label:a,className:r,bodyClassName:"p-0",children:u})}""",
+        "${CHUNKS_PREFIX}quiz.js" to
+            """function eT({state:e="disabled",label:t,onClick:i,onLearnWhy:r,showLearnWhy:n=!0,onShowAnswer:O,onSkipTask:s,canSkipTask:a=!1,isSubmitting:o=!1,isAnswerRevealed:l=!1,onToggleCode:c,isCodeShown:h=!1}){return(0,f.jsxs)("div",{children:[("correct"===e||"wrong"===e)&&(0,f.jsx)("p",{children:"Wrong Answer"})]})}""" +
+            """function Player(){let e$=(e,t,i=[])=>{g(e?t:null),P(e?i:[]),w([]),_([]),W(null),U(e)};""" +
+            """return(0,f.jsx)(eT,{state:tO,label:F?.label??void 0,onClick:()=>{"next"===tO?F?.label?F.next():e7():j?eJ?e7():e0():(()=>{})()},onLearnWhy:()=>B(!0),showLearnWhy:!!e9,onShowAnswer:"fill-in-blank"===ef.type&&0===ef.options.length?()=>{if("fill-in-blank"!==ef.type)return;if(A){_(N.current),E(!1);return}let e=iI(ef);N.current=Z,_(e),E(!0)}:void 0,isAnswerRevealed:A})}""",
         "${CHUNKS_PREFIX}curriculum.js" to
             """// resolveCurriculumAvailability UNLOCK ALL ACTIVITIES""" + "\n" +
             """function f(e,t,r){let n=Math.max(0,Math.floor(t));if(!r)return{sequentialBoundaryIndex:n,bonusUnlockedIndex:null,isLocked:()=>!1,isAccessible:()=>!0};return null}""" +
             """const C=[(0,j.jsx)(B,{percent:p}),u&&(0,j.jsx)(U,{})];""",
         "${CHUNKS_PREFIX}update.js" to
-            """// W3SAppUpdateProvider prepareChapterReview""" + "\n" +
+            """// W3SAppUpdateProvider prepareChapterReview syncReminders cancelLocalNotifications""" + "\n" +
             """const g=!u.bypass&&c.Capacitor.isNativePlatform()&&s?.currentBuild&&o.versionConfig?.minimumClientBuild;""" +
             """async function q(e,t){if((0,m.isNativeReviewAvailable)()&&!d)try{let r=await z(e)}catch{}}""" +
-            """let P=[h.HAPTICS_ENABLED_PREFIX];async function out(){await (0,a.signOut)();localStorage.clear()}""",
+            """let P=[h.HAPTICS_ENABLED_PREFIX];async function out(){await (0,a.signOut)();localStorage.clear()}""" +
+            """async function U(){if(!r.Capacitor.isNativePlatform())return;let{userId:g}=h;if(!g)return void await K();}""",
+        "${CHUNKS_PREFIX}advent.js" to
+            """// isAdventVisible getAdventDecemberDay""" + "\n" +
+            """let n="w3s-advent-dev-date";function r(){if("dev"!==(0,t.getEnv)())return null;try{let e=window.localStorage.getItem(n);return e}catch{return null}}""" +
+            """function o(e){return 2026!==e.getFullYear()||11!==e.getMonth()?null:e.getDate()}""",
+        "${CHUNKS_PREFIX}tours.js" to
+            """function Tour({userId:e,ready:t}){(0,r.useEffect)(()=>{if(!t||!e)return void o(null);let r=!1;return(async()=>{try{let a=l.storage.getItem(`${'$'}{s.HOME_TOUR_SEEN_PREFIX}${'$'}{e}`)}catch{}})()},[e,t]);""" +
+            """(async()=>{let e=`${'$'}{s.CHEST_DIALOG_SEEN_PREFIX}${'$'}{y}-${'$'}{i}`,r=`${'$'}{s.WELCOME_CHEST_SEEN_PREFIX}${'$'}{y}-${'$'}{o}`;return e+r})()}""",
         "${CHUNKS_PREFIX}signin.js" to
             """function clean(){Object.keys(localStorage).filter(e=>e.startsWith(h.HAPTICS_ENABLED_PREFIX));localStorage.clear()}""",
         "${CHUNKS_PREFIX}prompts.js" to
             """// StreakDayCounter freezeAvailable""" + "\n" +
-            """const S=[0,!u&&!v?null:(0,j.jsx)(C,{freezesAvailable:s.freezeAvailable}),r&&(0,j.jsx)("button",{type:"button",onClick:o,className:"btn",children:"Go unlimited"})];""",
+            """const S=[0,!u&&!v?null:(0,j.jsx)(C,{freezesAvailable:s.freezeAvailable}),r&&(0,j.jsx)("button",{type:"button",onClick:o,className:"btn",children:"Go unlimited"}),(0,j.jsx)("button",{type:"button",onClick:h,className:"btn2",children:"Unlock quests"})];""" +
+            """async function duel(e){if(!await u.storage.getItem(h.STORAGE_KEYS.duelIntroSeen)){A(e),y("battle");return}v.findRival(e)}""",
         "${CHUNKS_PREFIX}config.js" to
             """// isDebugToolsEnv""" + "\n" +
             """function isDebugToolsEnv(e){return"develop"===e||"staging"===e}""" +
@@ -72,8 +97,12 @@ class JsChunkEngineTest {
     fun `all production JS rules and settings modal execute in one pass and produce valid JS`() {
         val rules = unlimitedEnergyRules() +
             unlockCurriculumRules() +
+            copyCodeButtonRules() +
+            quizStudyHelperRules() +
             bypassForcedUpdatesRules() +
             hideUpgradePromptsRules() +
+            skipOnboardingToursRules() +
+            unlockAdventCalendarRules() +
             enableDeveloperToolsRules() +
             fastStartupRules() +
             disablePushPromptsRules() +
@@ -82,8 +111,12 @@ class JsChunkEngineTest {
         val toggles = listOf(
             UNLIMITED_ENERGY_TOGGLE,
             UNLOCK_CURRICULUM_TOGGLE,
+            COPY_CODE_BUTTON_TOGGLE,
+            QUIZ_STUDY_HELPER_TOGGLE,
             BYPASS_FORCED_UPDATES_TOGGLE,
             HIDE_UPGRADE_PROMPTS_TOGGLE,
+            SKIP_ONBOARDING_TOURS_TOGGLE,
+            UNLOCK_ADVENT_CALENDAR_TOGGLE,
             ENABLE_DEV_TOOLS_TOGGLE,
             FAST_STARTUP_TOGGLE,
             DISABLE_PUSH_PROMPTS_TOGGLE,
@@ -97,21 +130,33 @@ class JsChunkEngineTest {
             postProcessors = listOf(akiraSettingsModalPostProcessor("Akira patches")),
         )
 
-        assertEquals(9, report.modifiedChunks.size)
+        assertEquals(13, report.modifiedChunks.size)
         assertTrue(report.hitsByRule.values.all { it.isNotEmpty() })
 
         val settingsOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}settings.js")
         assertTrue(settingsOut.contains("useSyncExternalStore)(__akiraRt.sub,__akiraRt.snap,__akiraRt.snap)"))
         assertTrue(settingsOut.contains("snap:()=>__akiraEmpty"))
         assertTrue(settingsOut.contains("""cat:"Learning""""))
+        assertTrue(settingsOut.contains("""cat:"Interface""""))
         assertTrue(settingsOut.contains("""cat:"System""""))
         assertTrue(settingsOut.contains("onClick:__akiraReset"))
+        // Verify HideUpgradePromptsPatch + AkiraPatchesSettingsPatch compose cleanly on the Billing row.
+        assertTrue(settingsOut.contains("""children:"Billing""""))
+        assertTrue(settingsOut.contains("""children:"Akira patches""""))
+
+        val codeBlockOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}codeblock.js")
+        assertTrue(codeBlockOut.contains("""children:__ok?"COPIED":"COPY""""))
+
+        val quizOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}quiz.js")
+        assertTrue(quizOut.contains("""children:"Fill answer""""))
+        assertTrue(quizOut.contains("__akiraFill("))
 
         val configOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}config.js")
         assertTrue(configOut.contains(".catch(()=>{}),"))
 
         val updateOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}update.js")
         assertTrue(updateOut.contains(""""w3s-akira-patches""""))
+        assertTrue(updateOut.contains("disablePushPrompts"))
 
         val signinOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}signin.js")
         assertTrue(signinOut.contains("""==="w3s-akira-patches""""))
