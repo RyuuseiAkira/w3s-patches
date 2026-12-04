@@ -1,8 +1,10 @@
 # Fast startup
 
 - **Patch name:** `Fast startup`
+- **Category:** `System`
 - **Default:** `false` (off by default)
-- **Dependency:** `pairipLicenseBypassPatch`
+- **Runtime toggle:** Settings → Akira patches (`fastStartup`, reload required)
+- **Dependencies:** `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch`
 - **Source:** [`FastStartupPatch.kt`](../patches/src/main/kotlin/app/w3s/patches/w3schools/misc/startup/FastStartupPatch.kt)
 
 ## What It Does
@@ -13,10 +15,11 @@ Switches `W3SConfigProvider` cold-start initialization to stale-while-revalidate
 
 ## How It Works
 
-1. Scans `assets/public/_next/static/chunks/*.js` for `"Fetching initial W3SConfig"`.
-2. Matches `CONFIG_INIT_REGEX` on the config bootstrapper function (`E()`).
-3. Rewrites it to check `if(__w3sAkira("fastStartup",!0))` first — on cache hit, triggers the error-catching API refresh in the background and returns the cached config immediately; when toggled off in **Settings → Akira patches**, falls through to stock network-first startup.
+Registers `FastStartup.configInit` (`CONFIG_INIT_REGEX`) into `JsChunkWorkspace`:
+
+1. Targets the config bootstrapper function (`E()`) in the chunk containing `"Fetching initial W3SConfig"`.
+2. Checks `AkiraRuntime.enabledExpr("fastStartup")` — on cache hit, triggers the background API refresh with `.catch(()=>{})` (preventing unhandled WebView promise rejections) and returns the cached config immediately; when toggled off in **Settings → Akira patches**, falls through to stock network-first startup.
 
 ## Error Handling
 
-Throws `PatchException` if zero matching config loaders are found across `assets/public/_next/static/chunks/`.
+Enforces `minHits = 1` in `JsChunkEngine`, throwing `PatchException` if the `W3SConfigProvider` loader changes.

@@ -13,13 +13,13 @@ Enable **Use pre-releases** on the source if you want `dev` builds ahead of `mai
 
 Uninstall the Play Store version of W3Schools first. The patched build is signed with a different key.
 For Google Sign-In, install [**MicroG-RE**](https://github.com/MorpheApp/MicroG-RE/releases)
-(`app.revanced.android.gms`) and add your Google account there before signing in.
+(`app.revanced.android.gms`, or configure `gmsCoreVendorGroupId` for `com.mgoogle` / `org.microg`) and add your Google account there before signing in.
 
 > GPLv3 · Not affiliated with W3Schools. Targets the W3Schools versions in the patch list below.
-> *Akira patches menu* adds an in-app **Settings → Akira patches** screen to toggle installed JS patches on/off at runtime (APK-level patches like *Disable tracking and analytics* and *MicroG-RE support* are build-time only).
-> *MicroG-RE support* (Google Sign-In on re-signed builds), *Enable developer tools* (`/billing-debug`, `/devconsole`, and `chrome://inspect`), *Fast startup*, and *Disable push notification prompts* are **off by default**.
-> Chapter lessons and exercises are unlocked via *Unlock curriculum map* and *Unlimited energy*, and all patches include an internal Pairip license check bypass so sideloaded builds start cleanly.
-> Server-enforced features (Code Duel daily cap, Full Access, certification exams, avatar asset claims, backend League XP boost, and the static Daily Quests placeholder UI) remain controlled by W3Schools' servers.
+> *Akira patches menu* adds an in-app **Settings → Akira patches** screen (categorized, backed by a cached `AkiraRuntime` v2 store that persists across sign-out) to toggle all 11 installed JS patches on/off at runtime (APK-level patches like *Disable tracking and analytics* and *MicroG-RE support* are build-time only).
+> **Off by default:** *Quiz study helper*, *Skip onboarding tours*, *Unlock Lynx Advent calendar* (`1.0.11+`), *Enable developer tools* (`/billing-debug`, `/devconsole`, `chrome://inspect`), *Fast startup*, *Disable push notification prompts* (including local reminder nags), and *MicroG-RE support*.
+> Chapter lessons, exercises, and copyable code blocks are enabled via *Unlock curriculum map*, *Unlimited energy*, and *Copy code button*, and all patches include an internal Pairip license check bypass so sideloaded builds start cleanly.
+> Server-enforced features (Code Duel daily cap, Full Access, certification exams, unclaimed avatar asset claims, backend League XP boost, and the static Daily Quests placeholder UI) remain controlled by W3Schools' servers.
 
 ## 🩹 Patches
 
@@ -76,8 +76,8 @@ Technical notes, bytecode hooks, regex targets, and client/server scope live in 
 
 ## 🛠️ Building locally
 
-- `python scripts/verify_apk.py <base.apk|bundle.apks>` → verify all JS regexes, syntax, and DEX anchors locally
-- `./gradlew buildAndroid` → the bundle lands in `patches/build/libs/patches-*.mpp`
+- `python scripts/verify_apk.py <base.apk|bundle.apks>` → verify all JS regexes, Node `vm.Script` syntax, `__w3sAkira` v2 runtime semantics, 25 DEX fingerprints, and release tags locally
+- `./gradlew :patches:check :patches:buildAndroid` → runs JUnit 5 tests, D8 + AnimalSniffer (Android API 26), and builds `patches/build/libs/patches-*.mpp`
 - Patch that file with [Morphe Desktop](https://github.com/MorpheApp/morphe-desktop) like any other bundle.
 
 ## 📜 License

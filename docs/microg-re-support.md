@@ -42,21 +42,18 @@ If you use email/password login or guest mode, you do not need MicroG-RE, so thi
 
 ### 3. DEX String & Authority Rewriting
 
-Uses Morphe Patcher's `replaceStrings` to rewrite GMS identifiers to the `app.revanced` namespace (`GMS_CORE_VENDOR_GROUP_ID = "app.revanced"`, `GMS_CORE_PACKAGE_NAME = "app.revanced.android.gms"`):
+Uses Morphe Patcher's `replaceStrings` to rewrite GMS identifiers to the configured `gmsCoreVendorGroupId` namespace (default `"app.revanced"` → `"app.revanced.android.gms"`; validator rejects `"com.google"` and `"com.google.*"`):
 
-- Package strings: `"com.google"` → `"app.revanced"`, `"com.google.android.gms"` → `"app.revanced.android.gms"`
-- Permissions (`GmsConstants.PERMISSIONS`): `c2dm`, `AD_ID`, `GOOGLE_AUTH.*`, `GTALK_SERVICE`, `READ_GSERVICES`
+- Package strings: `"com.google"` → `<vendorGroupId>`, `"com.google.android.gms"` → `<vendorGroupId>.android.gms`
+- Permissions (`GmsConstants.PERMISSIONS`): `c2dm`, `AD_ID`, `REVOCATION_NOTIFICATION`, `GOOGLE_AUTH.*`, `GTALK_SERVICE`, `READ_GSERVICES`
 - Service actions (`GmsConstants.ACTIONS`): C2DM, GCM, Identity/Sign-In, Auth APIs, FIDO2, Blockstore, Account Settings, Telemetry, Measurement, Phenotype, IID
-- Content provider authorities (`GmsConstants.AUTHORITIES`) & `content://` URIs: `com.google.android.gms.{auth.accounts,chimera,fonts,phenotype}`, `com.google.android.gsf.{gservices,subscribedfeeds}`, `com.google.settings`
+- Content provider authorities (`GmsConstants.AUTHORITIES`) & `content://` URIs (O(1) authority-prefix lookup): `com.google.android.gms.{auth.accounts,chimera,fonts,phenotype}`, `com.google.android.gsf.{gservices,subscribedfeeds}`, `com.google.settings`
 
 ### 4. `AndroidManifest.xml` Edits
 
-1. Rewrites any attribute value containing `com.google.android.c2dm` to `app.revanced.android.c2dm`.
-2. Ensures `<queries>` declares `<package>` entries for:
-   - `app.revanced.android.gms`
-   - `com.mgoogle.android.gms`
-   - `org.microg.gms`
+1. Rewrites all manifest attributes matching `GmsConstants.PERMISSIONS` (including `com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION` on `RevocationBoundService` and `AD_ID`) and any attribute containing `com.google.android.c2dm` to the configured `<vendorGroupId>` namespace.
+2. Ensures `<queries>` declares `<package>` entries for `<vendorGroupId>.android.gms`, `app.revanced.android.gms`, `com.mgoogle.android.gms`, and `org.microg.gms`.
 3. Appends spoofing `<meta-data>` entries under `<application>` if absent:
-   - `app.revanced.android.gms.SPOOFED_PACKAGE_NAME` = `com.w3schools.app.prod`
-   - `app.revanced.android.gms.SPOOFED_PACKAGE_SIGNATURE` = `30e99cb56f09534acd558f3427bbd15e57dc0db1`
-   - `app.revanced.MICROG_PACKAGE_NAME` = `app.revanced.android.gms`
+   - `<vendorGroupId>.android.gms.SPOOFED_PACKAGE_NAME` = `com.w3schools.app.prod`
+   - `<vendorGroupId>.android.gms.SPOOFED_PACKAGE_SIGNATURE` = `30e99cb56f09534acd558f3427bbd15e57dc0db1`
+   - `<vendorGroupId>.MICROG_PACKAGE_NAME` = `<vendorGroupId>.android.gms`

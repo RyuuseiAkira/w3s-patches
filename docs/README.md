@@ -51,7 +51,7 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 - **[Disable tracking and analytics](disable-telemetry.md)** — Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer collection, and RevenueCat diagnostic/event uploads.
 - **[Hide upgrade prompts](hide-upgrade-prompts.md)** — Removes free-user upsell banners on `/streak`, `/duel`, `/daily-quests`, and the Settings Billing row.
 - **[Skip onboarding tours](skip-onboarding-tours.md)** — Suppresses Home/Advent spotlight tours, map chest popups, and the Code Duel battle intro modal (`default = false`).
-- **[Unlock Lynx Advent calendar](unlock-advent-calendar.md)** — Unlocks the 24-door `/advent` tab year-round and enables `w3s-advent-dev-date` on `1.0.11+` (`default = false`).
+- **[Unlock Lynx Advent calendar](unlock-advent-calendar.md)** — Unlocks the 24-door `/advent` tab year-round, unfreezes missed past doors, unlocks future doors, and enables `w3s-advent-dev-date` on `1.0.11+` (`default = false`).
 - **[Enable developer tools](enable-developer-tools.md)** — Exposes built-in `/billing-debug` and `/devconsole` tools in Settings and enables Android WebView remote debugging (`chrome://inspect`).
 - **[Fast startup](fast-startup.md)** — Boots immediately from cached `w3s-mobile-app-config` and refreshes in the background (`default = false`).
 - **[Disable push notification prompts](disable-push-prompts.md)** — Suppresses startup push notification prompts, token uploads, and local reminder nags (`default = false`).
