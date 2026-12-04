@@ -6,6 +6,7 @@ import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
+import app.w3s.patches.w3schools.shared.Constants.IDENT
 
 internal enum class MatchMode {
     FIRST,
@@ -36,12 +37,46 @@ internal data class ChunkTransformReport(
     val hitsByRule: Map<String, List<String>>,
 )
 
+private val LOGOUT_PRESERVE_ARRAY_REGEX = Regex(
+    """(let $IDENT=\[[^\]]*?$IDENT\.HAPTICS_ENABLED_PREFIX[^\]]*?)(\];async function $IDENT\(\)\{await \(0,$IDENT\.signOut\)\(\))""",
+)
+
+private val SIGNIN_LOGOUT_FILTER_REGEX = Regex(
+    """(Object\.keys\(localStorage\)\.filter\(($IDENT)=>\2\.startsWith\($IDENT\.HAPTICS_ENABLED_PREFIX\))(\))""",
+)
+
 internal object JsChunkEngine {
     const val RUNTIME_BOOTSTRAP_RULE_ID = "AkiraRuntime.bootstrap"
 
     private fun isTurbopackChunk(entryName: String): Boolean {
         val base = entryName.substringAfterLast('/')
         return base.startsWith("turbopack-") && base.endsWith(".js")
+    }
+
+    fun preservedStorageKeyRules(keys: Set<String>): List<ChunkRule> {
+        if (keys.isEmpty()) return emptyList()
+        val ordered = keys.toList()
+        val arrayLiterals = ordered.joinToString(",") { "\"${AkiraRuntime.jsEscape(it)}\"" }
+        return listOf(
+            ChunkRule(
+                id = "JsChunkWorkspace.logoutPreserveArray",
+                prefilter = { it.contains("HAPTICS_ENABLED_PREFIX") && it.contains("localStorage.clear") },
+                regex = LOGOUT_PRESERVE_ARRAY_REGEX,
+                transform = { match ->
+                    "${match.groupValues[1]},$arrayLiterals${match.groupValues[2]}"
+                },
+            ),
+            ChunkRule(
+                id = "JsChunkWorkspace.signInLogoutFilter",
+                prefilter = { it.contains("HAPTICS_ENABLED_PREFIX") && it.contains("localStorage.clear") },
+                regex = SIGNIN_LOGOUT_FILTER_REGEX,
+                transform = { match ->
+                    val keyVar = match.groupValues[2]
+                    val extraChecks = ordered.joinToString("||") { "$keyVar===\"${AkiraRuntime.jsEscape(it)}\"" }
+                    "${match.groupValues[1]}||$extraChecks${match.groupValues[3]}"
+                },
+            ),
+        )
     }
 
     fun apply(
@@ -55,10 +90,12 @@ internal object JsChunkEngine {
         working.putAll(chunks)
         val modifiedKeys = LinkedHashSet<String>()
         val hitsByRule = LinkedHashMap<String, MutableList<String>>(rules.size + 2)
+        val prefilterHitsByRule = LinkedHashMap<String, MutableList<String>>(rules.size)
         for (rule in rules) {
             if (hitsByRule.put(rule.id, mutableListOf()) != null) {
                 throw PatchException("Duplicate JS rule ID '${rule.id}' registered.")
             }
+            prefilterHitsByRule[rule.id] = mutableListOf()
         }
 
         if (runtimeBootstrap != null) {
@@ -71,7 +108,6 @@ internal object JsChunkEngine {
             val bootstrapHits = mutableListOf<String>()
             for (entry in turbopackEntries) {
                 val original = working[entry] ?: continue
-                // Guard against the canonical marker so repeated runs stay idempotent even if startEnabled differs.
                 if (!original.contains(AkiraRuntime.BOOTSTRAP_MARKER)) {
                     working[entry] = runtimeBootstrap + original
                     modifiedKeys.add(entry)
@@ -88,6 +124,7 @@ internal object JsChunkEngine {
 
             for (rule in rules) {
                 if (!rule.prefilter(content)) continue
+                prefilterHitsByRule.getValue(rule.id).add(shortName)
                 when (rule.mode) {
                     MatchMode.FIRST -> {
                         val match = rule.regex.find(content) ?: continue
@@ -122,9 +159,15 @@ internal object JsChunkEngine {
         for (rule in rules) {
             val count = hitsByRule.getValue(rule.id).size
             if (count < rule.minHits || count > rule.maxHits) {
+                val candidates = prefilterHitsByRule.getValue(rule.id)
+                val hint = if (candidates.isEmpty()) {
+                    "prefilter matched 0 chunks"
+                } else {
+                    "prefilter matched $candidates but regex did not"
+                }
                 throw PatchException(
                     "JS rule '${rule.id}' matched $count time(s) in $CHUNKS_PREFIX " +
-                        "(expected ${rule.minHits}..${rule.maxHits}).",
+                        "(expected ${rule.minHits}..${rule.maxHits}; $hint).",
                 )
             }
         }
@@ -149,70 +192,106 @@ internal object JsChunkEngine {
 }
 
 /**
- * Thread-isolated registration state matching Morphe Patcher's per-thread context lifecycle.
- * Cleared via [clear] in `jsChunkWorkspacePatch.finalize` so pooled worker threads never retain rules.
+ * Process-wide synchronized patch session. Morphe runs each patch job in its own JVM process,
+ * while coroutine resumption inside that process can hop dispatcher threads between `execute`
+ * and `finalize`.
  */
 internal object JsChunkWorkspace {
     private class Session {
         val rules = mutableListOf<ChunkRule>()
         val toggles = LinkedHashMap<String, AkiraToggleSpec>()
         val postProcessors = mutableListOf<ChunkPostProcessor>()
+        val bootstrapSnippets = LinkedHashMap<String, String>()
+        val preservedStorageKeys = LinkedHashSet<String>()
         var needsRuntimeBootstrap = false
         var runtimeStartEnabled = true
     }
 
-    private val threadSession = ThreadLocal<Session>()
+    private val lock = Any()
 
-    private fun current(): Session {
-        var session = threadSession.get()
-        if (session == null) {
-            session = Session()
-            threadSession.set(session)
+    @Volatile
+    private var session: Session? = null
+
+    private fun currentLocked(): Session =
+        session ?: throw PatchException(
+            "JsChunkWorkspace accessed outside an active patch run (jsChunkWorkspacePatch did not execute).",
+        )
+
+    fun reset() = synchronized(lock) {
+        session = Session()
+    }
+
+    fun clear() = synchronized(lock) {
+        session = null
+    }
+
+    fun registerRules(chunkRules: Iterable<ChunkRule>) = synchronized(lock) {
+        currentLocked().rules.addAll(chunkRules)
+    }
+
+    fun registerToggle(spec: AkiraToggleSpec) = synchronized(lock) {
+        val active = currentLocked()
+        active.toggles[spec.key] = spec
+        active.preservedStorageKeys.add(AkiraRuntime.STORAGE_KEY)
+        active.needsRuntimeBootstrap = true
+    }
+
+    fun configureRuntime(startEnabled: Boolean) = synchronized(lock) {
+        val active = currentLocked()
+        active.runtimeStartEnabled = startEnabled
+        active.preservedStorageKeys.add(AkiraRuntime.STORAGE_KEY)
+        active.needsRuntimeBootstrap = true
+    }
+
+    fun registerBootstrapSnippet(id: String, js: String) = synchronized(lock) {
+        val active = currentLocked()
+        val prev = active.bootstrapSnippets.put(id, js)
+        if (prev != null && prev != js) {
+            throw PatchException("Conflicting bootstrap snippet ID '$id' registered.")
         }
-        return session
+        active.needsRuntimeBootstrap = true
     }
 
-    fun reset() {
-        threadSession.set(Session())
+    fun registerPreservedStorageKey(key: String) = synchronized(lock) {
+        currentLocked().preservedStorageKeys.add(key)
     }
 
-    fun clear() {
-        threadSession.remove()
+    fun registerPostProcessor(processor: ChunkPostProcessor) = synchronized(lock) {
+        currentLocked().postProcessors.add(processor)
     }
 
-    fun registerRules(chunkRules: Iterable<ChunkRule>) {
-        current().rules.addAll(chunkRules)
+    fun snapshotRules(): List<ChunkRule> = synchronized(lock) {
+        val active = currentLocked()
+        active.rules + JsChunkEngine.preservedStorageKeyRules(active.preservedStorageKeys)
     }
 
-    fun registerToggle(spec: AkiraToggleSpec) {
-        val session = current()
-        session.toggles[spec.key] = spec
-        session.needsRuntimeBootstrap = true
+    fun snapshotToggles(): List<AkiraToggleSpec> = synchronized(lock) {
+        currentLocked().toggles.values.toList()
     }
 
-    fun configureRuntime(startEnabled: Boolean) {
-        val session = current()
-        session.runtimeStartEnabled = startEnabled
-        session.needsRuntimeBootstrap = true
+    fun snapshotPostProcessors(): List<ChunkPostProcessor> = synchronized(lock) {
+        currentLocked().postProcessors.toList()
     }
 
-    fun registerPostProcessor(processor: ChunkPostProcessor) {
-        current().postProcessors.add(processor)
+    fun snapshotBootstrapSnippets(): List<String> = synchronized(lock) {
+        currentLocked().bootstrapSnippets.values.toList()
     }
 
-    fun snapshotRules(): List<ChunkRule> = current().rules.toList()
+    fun snapshotPreservedStorageKeys(): Set<String> = synchronized(lock) {
+        currentLocked().preservedStorageKeys.toSet()
+    }
 
-    fun snapshotToggles(): List<AkiraToggleSpec> = current().toggles.values.toList()
+    fun shouldInjectBootstrap(): Boolean = synchronized(lock) {
+        currentLocked().needsRuntimeBootstrap
+    }
 
-    fun snapshotPostProcessors(): List<ChunkPostProcessor> = current().postProcessors.toList()
-
-    fun shouldInjectBootstrap(): Boolean = current().needsRuntimeBootstrap
-
-    fun isRuntimeStartEnabled(): Boolean = current().runtimeStartEnabled
+    fun isRuntimeStartEnabled(): Boolean = synchronized(lock) {
+        currentLocked().runtimeStartEnabled
+    }
 }
 
 /**
- * Internal workspace patch that executes before all JS patches to initialize thread-local state,
+ * Internal workspace patch that executes before all JS patches to initialize the active session,
  * and finalizes last (Morphe runs finalize blocks in reverse execution order) to apply every
  * registered JS chunk transform in a single pass over `assets/public/_next/static/chunks/`.
  */
@@ -242,7 +321,10 @@ val jsChunkWorkspacePatch = patch {
             }
 
             val bootstrap = if (injectBootstrap) {
-                AkiraRuntime.bootstrapScript(startEnabled = JsChunkWorkspace.isRuntimeStartEnabled())
+                AkiraRuntime.bootstrapScript(
+                    startEnabled = JsChunkWorkspace.isRuntimeStartEnabled(),
+                    snippets = JsChunkWorkspace.snapshotBootstrapSnippets(),
+                )
             } else {
                 null
             }

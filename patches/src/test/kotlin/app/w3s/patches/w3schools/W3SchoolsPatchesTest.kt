@@ -3,6 +3,7 @@ package app.w3s.patches.w3schools
 
 import app.morphe.patcher.patch.Option
 import app.morphe.patcher.patch.OptionException
+import app.morphe.patcher.patch.PatchException
 import app.w3s.patches.w3schools.curriculum.UNLOCK_CURRICULUM_TOGGLE
 import app.w3s.patches.w3schools.curriculum.unlockCurriculumMapPatch
 import app.w3s.patches.w3schools.energy.UNLIMITED_ENERGY_TOGGLE
@@ -22,9 +23,21 @@ import app.w3s.patches.w3schools.misc.seasonal.unlockAdventCalendarPatch
 import app.w3s.patches.w3schools.misc.settings.akiraPatchesSettingsPatch
 import app.w3s.patches.w3schools.misc.startup.FAST_STARTUP_TOGGLE
 import app.w3s.patches.w3schools.misc.startup.fastStartupPatch
+import app.w3s.patches.w3schools.misc.theme.AMOLED_DARK_THEME_TOGGLE
+import app.w3s.patches.w3schools.misc.theme.amoledDarkThemePatch
+import app.w3s.patches.w3schools.misc.theme.generateAmoledCssOverride
+import app.w3s.patches.w3schools.misc.ui.ENABLE_PINCH_ZOOM_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.FOCUS_NAVIGATION_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.HIDE_UPGRADE_PROMPTS_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.INSTANT_DIALOGUE_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.MUTE_DUEL_MUSIC_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.SKIP_ONBOARDING_TOURS_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.customizeNavigationBarPatch
+import app.w3s.patches.w3schools.misc.ui.enableCapacitorZoomJson
+import app.w3s.patches.w3schools.misc.ui.enablePinchToZoomPatch
 import app.w3s.patches.w3schools.misc.ui.hideUpgradePromptsPatch
+import app.w3s.patches.w3schools.misc.ui.instantDialoguePatch
+import app.w3s.patches.w3schools.misc.ui.muteDuelMusicPatch
 import app.w3s.patches.w3schools.misc.ui.skipOnboardingToursPatch
 import app.w3s.patches.w3schools.misc.update.BYPASS_FORCED_UPDATES_TOGGLE
 import app.w3s.patches.w3schools.misc.update.bypassForcedUpdatesPatch
@@ -50,12 +63,17 @@ class W3SchoolsPatchesTest {
         ENABLE_DEV_TOOLS_TOGGLE,
         FAST_STARTUP_TOGGLE,
         DISABLE_PUSH_PROMPTS_TOGGLE,
+        AMOLED_DARK_THEME_TOGGLE,
+        ENABLE_PINCH_ZOOM_TOGGLE,
+        INSTANT_DIALOGUE_TOGGLE,
+        FOCUS_NAVIGATION_TOGGLE,
+        MUTE_DUEL_MUSIC_TOGGLE,
     )
 
     @Test
     fun `all toggle specs have unique non-blank keys, valid categories, and copy`() {
         val keys = allToggleSpecs.map { it.key }
-        assertEquals(11, keys.size)
+        assertEquals(16, keys.size)
         assertEquals(keys.size, keys.toSet().size, "Duplicate toggle keys found")
         for (spec in allToggleSpecs) {
             assertTrue(spec.key.isNotBlank())
@@ -67,7 +85,7 @@ class W3SchoolsPatchesTest {
     }
 
     @Test
-    fun `enabledExpr and bootstrapScript emit compact runtime calls and master defaults`() {
+    fun `enabledExpr and bootstrapScript emit compact runtime calls, snippets, and master defaults`() {
         val exprTrue = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_UNLIMITED_ENERGY, defaultEnabled = true)
         assertEquals(
             """(globalThis.__w3sAkira?.g("unlimitedEnergy",!0)??!0)""",
@@ -80,8 +98,12 @@ class W3SchoolsPatchesTest {
             exprFalse,
         )
 
-        val bootOn = AkiraRuntime.bootstrapScript(startEnabled = true)
+        val bootOn = AkiraRuntime.bootstrapScript(
+            startEnabled = true,
+            snippets = listOf("globalThis.__s1=1", "globalThis.__s2=2"),
+        )
         assertTrue(bootOn.contains("""k="w3s-akira-patches",d=!0"""))
+        assertTrue(bootOn.contains("try{globalThis.__s1=1}catch{}try{globalThis.__s2=2}catch{}"))
         val bootOff = AkiraRuntime.bootstrapScript(startEnabled = false)
         assertTrue(bootOff.contains("""k="w3s-akira-patches",d=!1"""))
 
@@ -105,9 +127,14 @@ class W3SchoolsPatchesTest {
             fastStartupPatch,
             disablePushPromptsPatch,
             microGRESupportPatch,
+            amoledDarkThemePatch,
+            enablePinchToZoomPatch,
+            instantDialoguePatch,
+            customizeNavigationBarPatch,
+            muteDuelMusicPatch,
         )
 
-        assertEquals(14, allPatches.size)
+        assertEquals(19, allPatches.size)
         assertEquals(allPatches.size, allPatches.map { it.name }.toSet().size)
         for (p in allPatches) {
             assertNotNull(p.name, "Patch name must not be null")
@@ -167,5 +194,55 @@ class W3SchoolsPatchesTest {
 
         assertEquals(true, disableTelemetryPatch.options["disableMetaSdk"].default)
         assertEquals(true, disableTelemetryPatch.options["disableRevenueCatTelemetry"].default)
+        assertEquals(true, disableTelemetryPatch.options["disableGoogleTagManager"].default)
+
+        assertEquals(true, customizeNavigationBarPatch.options["hideClashAndQuests"].default)
+        assertEquals(true, customizeNavigationBarPatch.options["hideLeaderboard"].default)
+        assertEquals(true, customizeNavigationBarPatch.options["hideCertificates"].default)
+    }
+
+    @Test
+    fun `AMOLED CSS generator darkens neutral surfaces while preserving text, borders, and brand accents`() {
+        val sampleCss = listOf(
+            """:root{--base-background:#ffffff}.dark{""" +
+                """--background:24 10% 6%;""" +
+                """--base-background:#2c2c2c;""" +
+                """--base-bg-card:#3e3b3a;""" +
+                """--card:24 10% 9%;""" +
+                """--base-text-primary:#2c2c2c;""" +
+                """--profile-settings-option-border:#3a3a3a;""" +
+                """--brand-green:#04aa6d;""" +
+                """--accent-emerald:158 95% 34%}""",
+            """.dark{--clash-bg:#0a0a0a;--duel-panel:#4f4f4f}""",
+        )
+
+        val css = generateAmoledCssOverride(sampleCss)
+        assertTrue(css.startsWith("html.dark.akira-amoled{"))
+        assertTrue(css.contains("--background:0 0% 0%"))
+        assertTrue(css.contains("--base-background:#000000"))
+        assertTrue(css.contains("--clash-bg:#000000"))
+        assertTrue(css.contains("--base-bg-card:#100f0e"))
+        assertTrue(css.contains("--duel-panel:#141414"))
+        assertTrue(css.contains("--card:24 10% 2.25%"))
+        assertFalse(css.contains("--base-text-primary"))
+        assertFalse(css.contains("--profile-settings-option-border"))
+        assertFalse(css.contains("--brand-green"))
+        assertFalse(css.contains("--accent-emerald"))
+    }
+
+    @Test
+    fun `Capacitor config zoom helper injects or updates zoomEnabled deterministically`() {
+        val withoutKey = """{"appId":"com.w3schools.app.prod","appName":"W3Schools"}"""
+        val added = enableCapacitorZoomJson(withoutKey)
+        assertTrue(added.contains(""""zoomEnabled": true,"""))
+        assertTrue(added.contains(""""appId":"com.w3schools.app.prod""""))
+
+        val withFalse = """{"zoomEnabled": false, "appId": "com.w3schools.app.prod"}"""
+        val updated = enableCapacitorZoomJson(withFalse)
+        assertEquals("""{"zoomEnabled": true, "appId": "com.w3schools.app.prod"}""", updated)
+
+        assertFailsWith<PatchException> {
+            enableCapacitorZoomJson("not-json")
+        }
     }
 }

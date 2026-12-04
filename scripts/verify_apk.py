@@ -2,17 +2,19 @@
 """
 Local APK / APKS regression verifier for W3Schools Morphe patches.
 
-Reads every regex, AkiraToggleSpec, and DEX Fingerprint directly from the Kotlin
-patch sources, applies all JS chunk rules + Turbopack AkiraRuntime v2 bootstrap
-+ categorized Akira patches Settings modal against an extracted base.apk or
-split .apks archive, validates every modified chunk's JavaScript syntax and
-__w3sAkira v2 cached/observable store semantics with Node vm, checks all DEX
+Reads every regex, AkiraToggleSpec, bootstrap snippet, and DEX Fingerprint directly
+from the Kotlin patch sources, applies all JS chunk rules + Turbopack AkiraRuntime
+bootstrap + categorized Akira patches Settings modal against an extracted base.apk
+or split .apks archive, validates every modified chunk's JavaScript syntax and
+__w3sAkira cached/observable store + pre-React snippets with Node vm, checks
+AMOLED CSS palette generation and Capacitor zoom config, verifies all DEX
 fingerprints, and audits release git tags/notes.
 
 Usage:
     python scripts/verify_apk.py <path-to-base.apk-or-bundle.apks>
 """
 
+import colorsys
 import io
 import json
 import re
@@ -27,19 +29,26 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 KOTLIN_SRC = ROOT_DIR / "patches/src/main/kotlin/app/w3s/patches/w3schools"
 CONSTANTS_KT = KOTLIN_SRC / "shared/Constants.kt"
 CHUNKS_PREFIX = "assets/public/_next/static/chunks/"
+CAPACITOR_CONFIG_PATH = "assets/capacitor.config.json"
 
 JS_PATCH_FILES = {
+    "JsChunkEngine.kt": "shared/JsChunkEngine.kt",
     "UnlimitedEnergyPatch.kt": "energy/UnlimitedEnergyPatch.kt",
     "UnlockCurriculumMapPatch.kt": "curriculum/UnlockCurriculumMapPatch.kt",
     "CopyCodeButtonPatch.kt": "learning/CopyCodeButtonPatch.kt",
     "QuizStudyHelperPatch.kt": "learning/QuizStudyHelperPatch.kt",
     "BypassForcedUpdatesPatch.kt": "misc/update/BypassForcedUpdatesPatch.kt",
+    "DisableTelemetryPatch.kt": "misc/privacy/DisableTelemetryPatch.kt",
     "HideUpgradePromptsPatch.kt": "misc/ui/HideUpgradePromptsPatch.kt",
     "SkipOnboardingToursPatch.kt": "misc/ui/SkipOnboardingToursPatch.kt",
     "UnlockAdventCalendarPatch.kt": "misc/seasonal/UnlockAdventCalendarPatch.kt",
     "EnableDeveloperToolsPatch.kt": "misc/debug/EnableDeveloperToolsPatch.kt",
     "FastStartupPatch.kt": "misc/startup/FastStartupPatch.kt",
     "DisablePushPromptsPatch.kt": "misc/notifications/DisablePushPromptsPatch.kt",
+    "AmoledDarkThemePatch.kt": "misc/theme/AmoledDarkThemePatch.kt",
+    "InstantDialoguePatch.kt": "misc/ui/InstantDialoguePatch.kt",
+    "CustomizeNavigationBarPatch.kt": "misc/ui/CustomizeNavigationBarPatch.kt",
+    "MuteDuelMusicPatch.kt": "misc/ui/MuteDuelMusicPatch.kt",
     "AkiraPatchesSettingsPatch.kt": "misc/settings/AkiraPatchesSettingsPatch.kt",
 }
 
@@ -53,10 +62,22 @@ OPTIONAL_DEX_FINGERPRINTS = {
 
 CATEGORY_ORDER = ["Learning", "Interface", "Privacy", "System", "Integrations"]
 
+PRESERVED_CSS_TOKENS = (
+    "-text",
+    "-ink",
+    "-foreground",
+    "-icon",
+    "-shadow",
+    "-border",
+    "-outline",
+    "-ring",
+    "-thumb",
+)
 
-def akira_bootstrap_script(start_enabled: bool = True) -> str:
+
+def akira_bootstrap_script(start_enabled: bool = True, snippets: list[str] | None = None) -> str:
     def_master = "!0" if start_enabled else "!1"
-    return (
+    base = (
         '(globalThis.__w3sAkira??=(()=>{'
         f'let k="w3s-akira-patches",d={def_master},c=null,l=new Set,'
         'R=()=>{if(c)return c;try{let v=JSON.parse(localStorage.getItem(k)||"{}");return c=v&&"object"==typeof v&&!Array.isArray(v)?v:{}}catch{return c={}}},'
@@ -69,6 +90,9 @@ def akira_bootstrap_script(start_enabled: bool = True) -> str:
         '}'
         '})());'
     )
+    if not snippets:
+        return base
+    return base + "".join(f"try{{{s}}}catch{{}}" for s in snippets)
 
 
 def akira_enabled_expr(key: str, default_enabled: bool = True) -> str:
@@ -109,15 +133,25 @@ def load_kotlin_regexes(rel_path: str, shared_ident: str) -> dict[str, re.Patter
     return out
 
 
-def load_akira_toggle_specs() -> list[dict[str, object]]:
+def load_bootstrap_snippets() -> list[str]:
+    q3 = '"""'
+    snippets: list[str] = []
+    for patch_file in sorted(KOTLIN_SRC.rglob("*Patch.kt")):
+        src = patch_file.read_text(encoding="utf-8")
+        for m in re.finditer(rf"internal const val \w+_BOOTSTRAP_SNIPPET\s*=\s*{q3}([\s\S]*?){q3}", src):
+            snippets.append(m.group(1).replace("${'$'}", "$"))
+    return snippets
+
+
+def load_akira_toggle_specs() -> tuple[list[dict[str, object]], dict[str, str]]:
     runtime_src = (KOTLIN_SRC / "shared/AkiraRuntime.kt").read_text(encoding="utf-8")
     key_consts = dict(re.findall(r'const val (KEY_\w+)\s*=\s*"([^"]+)"', runtime_src))
     const_src = CONSTANTS_KT.read_text(encoding="utf-8")
     cat_consts = dict(re.findall(r'const val (CATEGORY_\w+)\s*=\s*"([^"]+)"', const_src))
 
     specs: list[dict[str, object]] = []
-    for rel_path in JS_PATCH_FILES.values():
-        src = (KOTLIN_SRC / rel_path).read_text(encoding="utf-8")
+    for patch_file in sorted(KOTLIN_SRC.rglob("*Patch.kt")):
+        src = patch_file.read_text(encoding="utf-8")
         for m in re.finditer(r"AkiraToggleSpec\(([\s\S]*?)\r?\n\)", src):
             body = m.group(1)
             key_m = re.search(r"key\s*=\s*AkiraRuntime\.(KEY_\w+)", body)
@@ -127,7 +161,7 @@ def load_akira_toggle_specs() -> list[dict[str, object]]:
             def_m = re.search(r"defaultEnabled\s*=\s*(true|false)", body)
             rel_m = re.search(r"requiresReload\s*=\s*(true|false)", body)
             if not (key_m and title_m and desc_m and cat_m):
-                raise ValueError(f"Incomplete AkiraToggleSpec in {rel_path}")
+                raise ValueError(f"Incomplete AkiraToggleSpec in {patch_file}")
             specs.append(
                 {
                     "key": key_consts[key_m.group(1)],
@@ -138,7 +172,64 @@ def load_akira_toggle_specs() -> list[dict[str, object]]:
                     "requiresReload": (rel_m.group(1) == "true") if rel_m else False,
                 }
             )
-    return specs
+    return specs, key_consts
+
+
+def generate_amoled_css_override(css_texts: list[str]) -> tuple[str, int]:
+    overrides: dict[str, str] = {
+        "--background": "0 0% 0%",
+        "--base-background": "#000000",
+        "--clash-bg": "#000000",
+    }
+    explicit = set(overrides.keys())
+    dark_block_rx = re.compile(r"\.dark\{([^}]+)\}")
+    hex_rx = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+    hsl_rx = re.compile(r"^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$")
+
+    for css in css_texts:
+        for block in dark_block_rx.finditer(css):
+            for raw_decl in block.group(1).split(";"):
+                if ":" not in raw_decl:
+                    continue
+                prop_name, prop_val = (x.strip() for x in raw_decl.split(":", 1))
+                if not prop_name.startswith("--") or prop_name in explicit:
+                    continue
+                if any(tok in prop_name for tok in PRESERVED_CSS_TOKENS):
+                    continue
+                hm = hex_rx.match(prop_val)
+                if hm:
+                    digits = hm.group(1)
+                    if len(digits) == 3:
+                        r, g, b = (int(c * 2, 16) / 255.0 for c in digits)
+                    else:
+                        r, g, b = (int(digits[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
+                    h, l, s = colorsys.rgb_to_hls(r, g, b)
+                    if 0.03 <= l <= 0.35 and s < 0.12:
+                        nr, ng, nb = colorsys.hls_to_rgb(h, l * 0.25, s)
+                        overrides[prop_name] = f"#{round(nr * 255):02x}{round(ng * 255):02x}{round(nb * 255):02x}"
+                    continue
+                sm = hsl_rx.match(prop_val)
+                if sm:
+                    h_s, s_s, l_s = sm.group(1), sm.group(2), sm.group(3)
+                    s_v, l_v = float(s_s), float(l_s)
+                    if s_v <= 12.0 and 3.0 <= l_v <= 35.0:
+                        scaled_l = f"{l_v * 0.25:.2f}".rstrip("0").rstrip(".")
+                        overrides[prop_name] = f"{h_s} {s_s}% {scaled_l}%"
+
+    body = ";".join(f"{k}:{v}" for k, v in overrides.items())
+    return f"html.dark.akira-amoled{{{body}}}", len(overrides)
+
+
+def enable_capacitor_zoom_json(raw_json: str) -> str:
+    trimmed = raw_json.strip()
+    if not (trimmed.startswith("{") and trimmed.endswith("}")):
+        raise ValueError("Malformed JSON object in capacitor.config.json")
+    existing = re.search(r'"zoomEnabled"\s*:\s*(true|false)', raw_json)
+    if existing:
+        return replace_match(raw_json, existing, '"zoomEnabled": true')
+    idx = raw_json.index("{")
+    sep = "" if not trimmed[1:-1].strip() else ","
+    return f'{raw_json[:idx + 1]}\n  "zoomEnabled": true{sep}{raw_json[idx + 1:]}'
 
 
 def load_dex_fingerprints() -> tuple[list[tuple[str, str, str, str]], list[tuple[str, list[str]]]]:
@@ -237,11 +328,11 @@ def load_base_apk(target_path: Path) -> bytes:
         return zf.read(base_candidates[0])
 
 
-def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str]) -> list[str]:
+def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str], snippets: list[str]) -> list[str]:
     if not patched_chunks:
         return ["No JS chunks were modified."]
-    boot_on = akira_bootstrap_script(start_enabled=True)
-    boot_off = akira_bootstrap_script(start_enabled=False)
+    boot_on = akira_bootstrap_script(start_enabled=True, snippets=snippets)
+    boot_off = akira_bootstrap_script(start_enabled=False, snippets=snippets)
     call_expr = akira_enabled_expr("unlimitedEnergy", default_enabled=True)
     with tempfile.TemporaryDirectory(prefix="w3s_verify_") as tmp:
         tmp_dir = Path(tmp)
@@ -255,40 +346,61 @@ def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str]) -> list[str]
             "}"
             "let reads = 0, store = {}, listeners = {};"
             "const mkBox = () => {"
+            "  const classes = new Set(['dark']);"
+            "  const meta = { content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover' };"
             "  const box = {"
             "    localStorage: {"
             "      getItem: k => { reads++; return k in store ? store[k] : null; },"
             "      setItem: (k, v) => { store[k] = String(v); },"
             "    },"
             "    addEventListener: (ev, fn) => { listeners[ev] = fn; },"
+            "    MutationObserver: class { observe() {} },"
+            "    document: {"
+            "      readyState: 'complete',"
+            "      head: {},"
+            "      documentElement: {"
+            "        classList: {"
+            "          toggle: (cls, force) => { force ? classes.add(cls) : classes.delete(cls); },"
+            "          contains: cls => classes.has(cls),"
+            "        },"
+            "      },"
+            "      addEventListener: () => {},"
+            "      querySelectorAll: () => [meta],"
+            "    },"
             "  };"
             "  box.globalThis = box;"
-            "  return box;"
+            "  return { box, classes, meta };"
             "};"
-            "const b1 = mkBox();"
+            "const { box: b1, classes, meta } = mkBox();"
             f"vm.runInNewContext({boot_on!r}, b1);"
             f"assert.strictEqual(vm.runInNewContext({call_expr!r}, b1), true);"
             "assert.strictEqual(b1.__w3sAkira.g('fastStartup', false), false);"
             "assert.strictEqual(reads, 1, 'Expected single cached localStorage read');"
+            "assert.strictEqual(classes.has('akira-amoled'), true);"
+            "assert.strictEqual(meta.content.includes('maximum-scale=5'), true);"
             "const s1 = b1.__w3sAkira.snap();"
             "assert.strictEqual(b1.__w3sAkira.snap(), s1, 'snap() must be referentially stable');"
             "let notified = 0;"
             "const unsub = b1.__w3sAkira.sub(() => notified++);"
-            "b1.__w3sAkira.s({ unlimitedEnergy: false, unlockCurriculum: true });"
+            "b1.__w3sAkira.s({ unlimitedEnergy: false, unlockCurriculum: true, amoledDarkTheme: false, enablePinchZoom: false });"
             "assert.strictEqual(notified, 1);"
+            "assert.strictEqual(classes.has('akira-amoled'), false);"
+            "assert.strictEqual(meta.content.includes('user-scalable=no'), true);"
             "assert.notStrictEqual(b1.__w3sAkira.snap(), s1);"
             "assert.strictEqual(b1.__w3sAkira.g('unlimitedEnergy', true), false);"
             "assert.strictEqual(b1.__w3sAkira.g('unlockCurriculum', true), true);"
-            "b1.__w3sAkira.s({ __enabled: false, unlimitedEnergy: true });"
+            "b1.__w3sAkira.s({ __enabled: false, unlimitedEnergy: true, amoledDarkTheme: true });"
             "assert.strictEqual(b1.__w3sAkira.g('unlimitedEnergy', true), false);"
+            "assert.strictEqual(classes.has('akira-amoled'), false);"
             "b1.__w3sAkira.r();"
             "assert.strictEqual(b1.__w3sAkira.g('unlimitedEnergy', true), true);"
+            "assert.strictEqual(classes.has('akira-amoled'), true);"
             "unsub();"
             "store['w3s-akira-patches'] = '{bad-json';"
             "listeners.storage({ key: 'w3s-akira-patches' });"
             "assert.strictEqual(b1.__w3sAkira.g('unlimitedEnergy', true), true);"
             "store = {};"
-            "const b2 = mkBox();"
+            "const { box: b2 } = mkBox();"
             f"vm.runInNewContext({boot_off!r}, b2);"
             "assert.strictEqual(b2.__w3sAkira.def(), false);"
             "assert.strictEqual(b2.__w3sAkira.g('unlimitedEnergy', true), false);"
@@ -393,7 +505,8 @@ def build_grouped_sections_js(specs: list[dict[str, object]]) -> str:
 def verify(target_path: Path) -> int:
     shared_ident = load_shared_ident()
     rx_by_patch = {name: load_kotlin_regexes(rel, shared_ident) for name, rel in JS_PATCH_FILES.items()}
-    toggle_specs = load_akira_toggle_specs()
+    toggle_specs, runtime_keys = load_akira_toggle_specs()
+    snippets = load_bootstrap_snippets()
     named_dex_fps, string_dex_fps = load_dex_fingerprints()
     base_bytes = load_base_apk(target_path)
 
@@ -404,12 +517,22 @@ def verify(target_path: Path) -> int:
 
     patched_chunks: dict[str, str] = {}
     all_chunks: dict[str, str] = {}
+    css_by_name: dict[str, str] = {}
+    capacitor_config_raw: str | None = None
 
     with zipfile.ZipFile(io.BytesIO(base_bytes)) as base:
-        chunk_entries = sorted(n for n in base.namelist() if n.startswith(CHUNKS_PREFIX) and n.endswith(".js"))
-        dex_entries = sorted(n for n in base.namelist() if n.endswith(".dex"))
+        namelist = base.namelist()
+        chunk_entries = sorted(n for n in namelist if n.startswith(CHUNKS_PREFIX) and n.endswith(".js"))
+        css_entries = sorted(n for n in namelist if n.startswith(CHUNKS_PREFIX) and n.endswith(".css"))
+        dex_entries = sorted(n for n in namelist if n.endswith(".dex"))
 
-        bootstrap = akira_bootstrap_script(start_enabled=True)
+        for css_entry in css_entries:
+            css_by_name[css_entry.rsplit("/", 1)[-1]] = base.read(css_entry).decode("utf-8", "replace")
+
+        if CAPACITOR_CONFIG_PATH in namelist:
+            capacitor_config_raw = base.read(CAPACITOR_CONFIG_PATH).decode("utf-8", "replace")
+
+        bootstrap = akira_bootstrap_script(start_enabled=True, snippets=snippets)
         for entry in chunk_entries:
             name = entry.rsplit("/", 1)[-1]
             content = base.read(entry).decode("utf-8", "replace")
@@ -505,6 +628,15 @@ def verify(target_path: Path) -> int:
                 if mr:
                     content = replace_match(content, mr, f"{mr.group(1)}!{en_bu}&&{mr.group(2)}")
                     hits["BypassForcedUpdatesPatch.kt.IN_APP_REVIEW_PREPARE_REGEX"].append(name)
+                    changed = True
+
+            # DisableTelemetryPatch (WebView GTM)
+            rx_tm = rx_by_patch["DisableTelemetryPatch.kt"]
+            if "GTM-KTCFC3S" in content:
+                m_gtm = rx_tm["GTM_INIT_REGEX"].search(content)
+                if m_gtm:
+                    content = replace_match(content, m_gtm, f"{m_gtm.group(1)}{m_gtm.group(3)}")
+                    hits["DisableTelemetryPatch.kt.GTM_INIT_REGEX"].append(name)
                     changed = True
 
             # HideUpgradePromptsPatch
@@ -681,7 +813,7 @@ def verify(target_path: Path) -> int:
 
             # FastStartupPatch
             rx_fs = rx_by_patch["FastStartupPatch.kt"]
-            en_fs = akira_enabled_expr("fastStartup")
+            en_fs = akira_enabled_expr("fastStartup", default_enabled=False)
             if "Fetching initial W3SConfig" in content:
                 mfs = rx_fs["CONFIG_INIT_REGEX"].search(content)
                 if mfs:
@@ -715,22 +847,86 @@ def verify(target_path: Path) -> int:
                     hits["DisablePushPromptsPatch.kt.LOCAL_REMINDERS_SYNC_REGEX"].append(name)
                     changed = True
 
-            # Akira logout preservation rules
-            rx_ak = rx_by_patch["AkiraPatchesSettingsPatch.kt"]
-            if "HAPTICS_ENABLED_PREFIX" in content and "localStorage.clear" in content:
-                ml1 = rx_ak["LOGOUT_PRESERVE_ARRAY_REGEX"].search(content)
-                if ml1:
-                    content = replace_match(content, ml1, f'{ml1.group(1)},"w3s-akira-patches"{ml1.group(2)}')
-                    hits["AkiraPatchesSettingsPatch.kt.LOGOUT_PRESERVE_ARRAY_REGEX"].append(name)
+            # AmoledDarkThemePatch (StatusBar)
+            rx_am = rx_by_patch["AmoledDarkThemePatch.kt"]
+            en_am = akira_enabled_expr("amoledDarkTheme")
+            if "StatusBar" in content and '"#2c2c2c"' in content:
+                m_am = rx_am["STATUS_BAR_DARK_COLOR_REGEX"].search(content)
+                if m_am:
+                    content = replace_match(
+                        content,
+                        m_am,
+                        f'{m_am.group(1)}({en_am}?"#000000":"#2c2c2c"){m_am.group(3)}',
+                    )
+                    hits["AmoledDarkThemePatch.kt.STATUS_BAR_DARK_COLOR_REGEX"].append(name)
                     changed = True
-                ml2 = rx_ak["SIGNIN_LOGOUT_FILTER_REGEX"].search(content)
+
+            # InstantDialoguePatch
+            rx_id = rx_by_patch["InstantDialoguePatch.kt"]
+            en_id = akira_enabled_expr("instantDialogue")
+            if "TypewriterDialog" in content and "punctuationPauseMs" in content:
+                m_id = rx_id["TYPEWRITER_ENABLED_REGEX"].search(content)
+                if m_id:
+                    content = replace_match(content, m_id, f"{m_id.group(1)}!{en_id}&&{m_id.group(2)}{m_id.group(3)}")
+                    hits["InstantDialoguePatch.kt.TYPEWRITER_ENABLED_REGEX"].append(name)
+                    changed = True
+
+            # CustomizeNavigationBarPatch
+            rx_cn = rx_by_patch["CustomizeNavigationBarPatch.kt"]
+            en_cn = akira_enabled_expr("focusNavigation")
+            if "Home / Learning path" in content and "Code Clash" in content and "Leaderboard" in content:
+                m_nb = rx_cn["BOTTOM_TAB_BAR_REGEX"].search(content)
+                if m_nb:
+                    rep_nb = f"{m_nb.group(1)}({en_cn}?null:({m_nb.group(2)})){m_nb.group(6)}{m_nb.group(8)}||{en_cn}?null:{m_nb.group(9)}"
+                    content = replace_match(content, m_nb, rep_nb)
+                    hits["CustomizeNavigationBarPatch.kt.BOTTOM_TAB_BAR_REGEX"].append(name)
+                    changed = True
+            if "ClashTabIcon" in content and "LeaderboardTabIcon" in content and "getPathfinderExamsUrl" in content:
+                m_sn = rx_cn["SIDE_NAV_REGEX"].search(content)
+                if m_sn:
+                    rep_sn = (
+                        f"{m_sn.group(1)}({en_cn}?null:({m_sn.group(2)})),"
+                        f"({en_cn}?null:({m_sn.group(3)})),"
+                        f"({en_cn}?null:{m_sn.group(4)})"
+                        f"{m_sn.group(5)}"
+                        f"({en_cn}?null:{m_sn.group(6)})"
+                    )
+                    content = replace_match(content, m_sn, rep_sn)
+                    hits["CustomizeNavigationBarPatch.kt.SIDE_NAV_REGEX"].append(name)
+                    changed = True
+
+            # MuteDuelMusicPatch
+            rx_mm = rx_by_patch["MuteDuelMusicPatch.kt"]
+            en_mm = akira_enabled_expr("muteDuelMusic")
+            if "duelMusicMuted" in content and "STORAGE_KEYS" in content:
+                m_mm = rx_mm["DUEL_MUSIC_DEFAULT_REGEX"].search(content)
+                if m_mm:
+                    rep_mm = f'{m_mm.group(1)}null==={m_mm.group(2)}?{en_mm}:"true"==={m_mm.group(2)}{m_mm.group(4)}{en_mm}{m_mm.group(5)}'
+                    content = replace_match(content, m_mm, rep_mm)
+                    hits["MuteDuelMusicPatch.kt.DUEL_MUSIC_DEFAULT_REGEX"].append(name)
+                    changed = True
+
+            # JsChunkWorkspace preserved storage keys across sign-out
+            rx_ws = rx_by_patch["JsChunkEngine.kt"]
+            if "HAPTICS_ENABLED_PREFIX" in content and "localStorage.clear" in content:
+                ml1 = rx_ws["LOGOUT_PRESERVE_ARRAY_REGEX"].search(content)
+                if ml1:
+                    content = replace_match(
+                        content,
+                        ml1,
+                        f'{ml1.group(1)},"w3s-akira-patches","w3s-duel-music-muted"{ml1.group(2)}',
+                    )
+                    hits["JsChunkEngine.kt.LOGOUT_PRESERVE_ARRAY_REGEX"].append(name)
+                    changed = True
+                ml2 = rx_ws["SIGNIN_LOGOUT_FILTER_REGEX"].search(content)
                 if ml2:
+                    kv = ml2.group(2)
                     content = replace_match(
                         content,
                         ml2,
-                        f'{ml2.group(1)}||{ml2.group(2)}==="w3s-akira-patches"{ml2.group(3)}',
+                        f'{ml2.group(1)}||{kv}==="w3s-akira-patches"||{kv}==="w3s-duel-music-muted"{ml2.group(3)}',
                     )
-                    hits["AkiraPatchesSettingsPatch.kt.SIGNIN_LOGOUT_FILTER_REGEX"].append(name)
+                    hits["JsChunkEngine.kt.SIGNIN_LOGOUT_FILTER_REGEX"].append(name)
                     changed = True
 
             all_chunks[name] = content
@@ -784,18 +980,20 @@ def verify(target_path: Path) -> int:
                     m_bl.group(5),
                     m_bl.group(6),
                 )
-                akira_btn = (
-                    f',(0,{jsx_mod}.jsxs)("button",{{type:"button",onClick:()=>__setAkiraOpen(!0),className:{btn_cls},style:{btn_style},'
-                    f'children:[(0,{jsx_mod}.jsx)("span",{{className:{title_cls},children:"Akira patches"}}),(0,{jsx_mod}.jsx)({icon_mod}.ChevronRightIcon,{{}})]}})'
+                btn_js = (
+                    f',(0,{jsx_mod}.jsxs)("button",{{type:"button",onClick:()=>__setAkiraOpen(!0),'
+                    f'className:{btn_cls},style:{btn_style},children:['
+                    f'(0,{jsx_mod}.jsx)("span",{{className:{title_cls},children:"Akira patches"}}),'
+                    f'(0,{jsx_mod}.jsx)({icon_mod}.ChevronRightIcon,{{}})]}})'
                 )
-                content = replace_match(content, m_bl, f"{m_bl.group(1)}{akira_btn}")
+                content = replace_match(content, m_bl, f"{m_bl.group(1)}{btn_js}")
 
             m_ft = rx_ak["VERSION_FOOTER_REGEX"].search(content)
             if m_ft and m_sw and m_fm and m_bl:
                 hits["AkiraPatchesSettingsPatch.kt.VERSION_FOOTER_REGEX"].append(settings_name)
                 sw_fn, modal_mod = m_sw.group(1), m_fm.group(1)
-                sections_js = build_grouped_sections_js(toggle_specs)
                 helper_cls = "max-w-[275px] font-mono text-sm font-normal leading-[19.6px] text-[color:var(--profile-settings-helper-text)]"
+                sections_js = build_grouped_sections_js(toggle_specs)
                 items_render = (
                     f'(0,{jsx_mod}.jsx)("div",{{className:"w-full flex flex-col gap-6",children:{sections_js}.map(__sec=>'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-4",children:['
@@ -837,7 +1035,7 @@ def verify(target_path: Path) -> int:
             dex_methods.update(iter_dex_methods(data, target_dex_classes))
 
     failures: list[str] = []
-    print(f"Target: {target_path} ({len(chunk_entries)} JS chunks, {len(dex_entries)} DEX files)")
+    print(f"Target: {target_path} ({len(chunk_entries)} JS chunks, {len(css_entries)} CSS chunks, {len(dex_entries)} DEX files)")
     has_advent = any("isAdventVisible" in text for text in all_chunks.values())
     print("\n[JS Matcher & Bootstrap Audit]")
     for key, matched in hits.items():
@@ -847,17 +1045,48 @@ def verify(target_path: Path) -> int:
         if not matched and not legacy_optional:
             failures.append(f"JS matcher had 0 hits: {key}")
 
-    print(f"\n[Akira Toggle Specs]\n  OK   loaded {len(toggle_specs)} specs directly from patch sources: {[s['key'] for s in toggle_specs]}")
-    if len(toggle_specs) != 11:
-        failures.append(f"Expected 11 AkiraToggleSpec definitions, found {len(toggle_specs)}")
+    spec_keys = [str(s["key"]) for s in toggle_specs]
+    expected_keys = list(runtime_keys.values())
+    print(f"\n[Akira Toggle Specs]\n  OK   loaded {len(toggle_specs)} specs directly from patch sources: {spec_keys}")
+    if set(spec_keys) != set(expected_keys) or len(spec_keys) != len(expected_keys):
+        failures.append(
+            f"Toggle spec mismatch against AkiraRuntime KEY_* constants: specs={spec_keys}, runtime={expected_keys}"
+        )
 
-    syntax_errors = run_js_syntax_and_runtime_check(patched_chunks)
+    print("\n[AMOLED CSS Override Audit]")
+    primary_css_name = next(
+        (n for n, text in css_by_name.items() if ".dark{" in text and "--base-background:" in text),
+        None,
+    )
+    _, amoled_count = generate_amoled_css_override(list(css_by_name.values()))
+    if primary_css_name and amoled_count >= 40:
+        print(f"  OK   primary stylesheet {primary_css_name} + {amoled_count} dark-mode custom properties remapped")
+    else:
+        print(f"  MISS primary={primary_css_name}, remapped={amoled_count}")
+        failures.append(f"AMOLED CSS audit failed (primary={primary_css_name}, remapped={amoled_count})")
+
+    print("\n[Capacitor Config Audit]")
+    if capacitor_config_raw is None:
+        print(f"  MISS {CAPACITOR_CONFIG_PATH} missing")
+        failures.append(f"Missing {CAPACITOR_CONFIG_PATH}")
+    else:
+        try:
+            patched_cap = enable_capacitor_zoom_json(capacitor_config_raw)
+            parsed_cap = json.loads(patched_cap)
+            if parsed_cap.get("zoomEnabled") is not True:
+                raise ValueError("zoomEnabled is not True")
+            print(f"  OK   {CAPACITOR_CONFIG_PATH} valid JSON -> zoomEnabled=True")
+        except Exception as exc:
+            print(f"  MISS {CAPACITOR_CONFIG_PATH} transform failed: {exc}")
+            failures.append(f"Capacitor config audit failed: {exc}")
+
+    syntax_errors = run_js_syntax_and_runtime_check(patched_chunks, snippets)
     if syntax_errors:
         failures.extend(syntax_errors)
     else:
         print(
-            f"\n[JS Syntax & Runtime v2 Audit]\n  OK   {len(patched_chunks)} modified chunks parsed cleanly + "
-            "__w3sAkira v2 cache/sub/snap/startEnabled/storage checks passed"
+            f"\n[JS Syntax & Runtime Audit]\n  OK   {len(patched_chunks)} modified chunks + {len(snippets)} bootstrap snippets "
+            "parsed cleanly & passed __w3sAkira store/DOM subscription checks"
         )
 
     print(f"\n[DEX Fingerprint Audit] ({len(named_dex_fps)} named + {len(string_dex_fps)} string fingerprints)")

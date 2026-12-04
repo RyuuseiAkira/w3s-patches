@@ -7,8 +7,12 @@ import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXml
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
+import app.w3s.patches.w3schools.shared.ChunkRule
 import app.w3s.patches.w3schools.shared.Constants.CATEGORY_PRIVACY
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
+import app.w3s.patches.w3schools.shared.Constants.IDENT
+import app.w3s.patches.w3schools.shared.JsChunkWorkspace
+import app.w3s.patches.w3schools.shared.jsChunkWorkspacePatch
 import app.w3s.patches.w3schools.shared.requireMinMatches
 import app.w3s.patches.w3schools.shared.stubReturnBoolean
 import app.w3s.patches.w3schools.shared.stubReturnNull
@@ -16,10 +20,25 @@ import app.w3s.patches.w3schools.shared.stubVoid
 
 private const val AD_SERVICES_CONFIG_PATH = "res/xml/ad_services_config.xml"
 
+private val GTM_INIT_REGEX = Regex(
+    """(($IDENT)\.current\|\|\(\2\.current=!0),$IDENT\.default\.initialize\(\{gtmId:"dev"===\(0,$IDENT\.getEnv\)\(\)\?"GTM-NRVTS9TF":"GTM-KTCFC3S"\}\)(\))""",
+)
+
+internal fun googleTagManagerBlockRules(): List<ChunkRule> = listOf(
+    ChunkRule(
+        id = "DisableTelemetry.googleTagManager",
+        prefilter = { it.contains("GTM-KTCFC3S") },
+        regex = GTM_INIT_REGEX,
+        transform = { match ->
+            "${match.groupValues[1]}${match.groupValues[3]}"
+        },
+    ),
+)
+
 @Suppress("unused")
 val disableTelemetryPatch = patch(
     name = "Disable tracking and analytics",
-    description = "Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer harvesting, and RevenueCat diagnostic telemetry while preserving login and billing. Applied at APK build time (not runtime-toggleable).",
+    description = "Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer harvesting, RevenueCat diagnostic telemetry, and WebView Google Tag Manager while preserving login and billing. Applied at APK build time (not runtime-toggleable).",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
@@ -39,14 +58,22 @@ val disableTelemetryPatch = patch(
         description = "Stubs RevenueCat DiagnosticsTracker and EventsManager telemetry while preserving billing purchases.",
     )
 
-    dependsOn(pairipLicenseBypassPatch)
+    val disableGoogleTagManager by booleanOption(
+        key = "disableGoogleTagManager",
+        default = true,
+        title = "Disable Google Tag Manager",
+        description = "Blocks WebView Google Tag Manager (googletagmanager.com/gtm.js) initialization in RootLayout.",
+    )
+
+    dependsOn(pairipLicenseBypassPatch, jsChunkWorkspacePatch)
 
     execute {
         val metaEnabled = disableMetaSdk != false
         val rcEnabled = disableRevenueCatTelemetry != false
-        if (!metaEnabled && !rcEnabled) {
+        val gtmEnabled = disableGoogleTagManager != false
+        if (!metaEnabled && !rcEnabled && !gtmEnabled) {
             throw PatchException(
-                "At least one option (disableMetaSdk or disableRevenueCatTelemetry) must be enabled.",
+                "At least one option (disableMetaSdk, disableRevenueCatTelemetry, or disableGoogleTagManager) must be enabled.",
             )
         }
 
@@ -121,6 +148,10 @@ val disableTelemetryPatch = patch(
             ).count { it.stubVoid() }
 
             requireMinMatches("RevenueCat telemetry", rcMatched, minRequired = 1)
+        }
+
+        if (gtmEnabled) {
+            JsChunkWorkspace.registerRules(googleTagManagerBlockRules())
         }
     }
 }

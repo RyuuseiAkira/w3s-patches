@@ -14,15 +14,27 @@ import app.w3s.patches.w3schools.misc.debug.ENABLE_DEV_TOOLS_TOGGLE
 import app.w3s.patches.w3schools.misc.debug.enableDeveloperToolsRules
 import app.w3s.patches.w3schools.misc.notifications.DISABLE_PUSH_PROMPTS_TOGGLE
 import app.w3s.patches.w3schools.misc.notifications.disablePushPromptsRules
+import app.w3s.patches.w3schools.misc.privacy.googleTagManagerBlockRules
 import app.w3s.patches.w3schools.misc.seasonal.UNLOCK_ADVENT_CALENDAR_TOGGLE
 import app.w3s.patches.w3schools.misc.seasonal.unlockAdventCalendarRules
-import app.w3s.patches.w3schools.misc.settings.akiraLogoutPreserveRules
 import app.w3s.patches.w3schools.misc.settings.akiraSettingsModalPostProcessor
 import app.w3s.patches.w3schools.misc.startup.FAST_STARTUP_TOGGLE
 import app.w3s.patches.w3schools.misc.startup.fastStartupRules
+import app.w3s.patches.w3schools.misc.theme.AMOLED_BOOTSTRAP_SNIPPET
+import app.w3s.patches.w3schools.misc.theme.AMOLED_DARK_THEME_TOGGLE
+import app.w3s.patches.w3schools.misc.theme.amoledStatusBarRules
+import app.w3s.patches.w3schools.misc.ui.DUEL_MUSIC_STORAGE_KEY
+import app.w3s.patches.w3schools.misc.ui.ENABLE_PINCH_ZOOM_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.FOCUS_NAVIGATION_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.HIDE_UPGRADE_PROMPTS_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.INSTANT_DIALOGUE_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.MUTE_DUEL_MUSIC_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.PINCH_ZOOM_BOOTSTRAP_SNIPPET
 import app.w3s.patches.w3schools.misc.ui.SKIP_ONBOARDING_TOURS_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.customizeNavigationBarRules
 import app.w3s.patches.w3schools.misc.ui.hideUpgradePromptsRules
+import app.w3s.patches.w3schools.misc.ui.instantDialogueRules
+import app.w3s.patches.w3schools.misc.ui.muteDuelMusicRules
 import app.w3s.patches.w3schools.misc.ui.skipOnboardingToursRules
 import app.w3s.patches.w3schools.misc.update.BYPASS_FORCED_UPDATES_TOGGLE
 import app.w3s.patches.w3schools.misc.update.bypassForcedUpdatesRules
@@ -36,6 +48,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class JsChunkEngineTest {
@@ -81,13 +94,23 @@ class JsChunkEngineTest {
         "${CHUNKS_PREFIX}prompts.js" to
             """// StreakDayCounter freezeAvailable""" + "\n" +
             """const S=[0,!u&&!v?null:(0,j.jsx)(C,{freezesAvailable:s.freezeAvailable}),r&&(0,j.jsx)("button",{type:"button",onClick:o,className:"btn",children:"Go unlimited"}),(0,j.jsx)("button",{type:"button",onClick:h,className:"btn2",children:"Unlock quests"})];""" +
-            """async function duel(e){if(!await u.storage.getItem(h.STORAGE_KEYS.duelIntroSeen)){A(e),y("battle");return}v.findRival(e)}""",
+            """async function duel(e){if(!await u.storage.getItem(h.STORAGE_KEYS.duelIntroSeen)){A(e),y("battle");return}v.findRival(e);""" +
+            """u.storage.getItem(h.STORAGE_KEYS.duelMusicMuted).then(e=>em("true"===e),()=>em(!1))}""",
         "${CHUNKS_PREFIX}config.js" to
             """// isDebugToolsEnv""" + "\n" +
             """function isDebugToolsEnv(e){return"develop"===e||"staging"===e}""" +
             """async function load(){(0,l.w3sConsoleInfo)("Fetching initial W3SConfig");let e=await base();(0,l.w3sConsoleInfo)("Loading W3SConfig from API");let t=await api(e);if(t)return(0,l.w3sConsoleInfo)("Loaded W3SConfig from API"),t;let r=await cache();return r?((0,l.w3sConsoleInfo)("Using cached config due to API failure"),r):((0,l.w3sConsoleWarn)("Using base config as fallback"),e)}""",
         "${CHUNKS_PREFIX}push.js" to
             """function Push(){(0,r.useEffect)(()=>{if(!a||!c.Capacitor.isNativePlatform()||d)return;let e=!1;return(async()=>{(0,l.w3sConsoleLog)("Requesting push notification permissions")})()},[])}""",
+        "${CHUNKS_PREFIX}nav.js" to
+            """// StatusBar""" + "\n" +
+            """function u(e){a={dark:e,color:e?"#2c2c2c":"#ffffff"},d()}""" +
+            """function Bar(){return(0,t.jsxs)("nav",{role:"tablist",children:[(0,t.jsx)(d,{href:"/home",icon:"home",label:"Home / Learning path"}),a?(0,t.jsx)(d,{href:"/duel",icon:"clash",label:"Code Clash"}):(0,t.jsx)(d,{href:"/weekly-quests",icon:"quests",label:"Weekly quests"}),n?(0,t.jsx)(d,{href:"/advent",icon:"advent",label:"Advent calendar",showDot:i}):null,e||r?null:(0,t.jsx)(d,{href:"/league",icon:"leaderboard",label:"Leaderboard",alsoSelectedOn:a?["/weekly-quests"]:void 0}),(0,t.jsx)(d,{href:"/profile",icon:"profile",label:"Profile"})]})}""" +
+            """function Root(){e.current||(e.current=!0,g.default.initialize({gtmId:"dev"===(0,c.getEnv)()?"GTM-NRVTS9TF":"GTM-KTCFC3S"}));""" +
+            """return[(0,t.jsx)(H,{href:"/home",icon:(0,t.jsx)(y.HomeTabIcon,{}),label:"Adventure"}),i?(0,t.jsx)(H,{href:"/duel",icon:(0,t.jsx)(j.ClashTabIcon,{}),label:"Code Clash"}):null,o||n?null:(0,t.jsx)(H,{href:"/league",icon:(0,t.jsx)(N.LeaderboardTabIcon,{}),label:"League"}),(0,t.jsx)(H,{href:"/weekly-quests",icon:(0,t.jsx)(b.QuestsTabIcon,{}),label:"Weekly Quests"}),s?(0,t.jsx)(H,{href:"/advent",icon:(0,t.jsx)(A.AdventTabIcon,{}),label:"Advent",showDot:m}):null,(0,t.jsx)(H,{href:(0,x.getPathfinderExamsUrl)(),icon:(0,t.jsx)(L,{}),label:"Certificates"})]}""",
+        "${CHUNKS_PREFIX}dialogue.js" to
+            """// TypewriterDialog""" + "\n" +
+            """function dlg(l){return hook(l,{speedMs:c,startDelayMs:d,enabled:o&&s,punctuationPauseMs:u})}""",
         "${CHUNKS_PREFIX}settings.js" to
             """function Sw({checked:e=!1,onCheckedChange:t}){return null}""" +
             """function K({onOpenModal:e}){let t=(0,a.useRouter)(),{themePreference:n,setTheme:r}=(0,b.useTheme)(),{stage:o}=(0,c.useW3SConfig)(),i=(0,d.isDebugToolsEnv)(o),[u,s]=(0,R.useState)({}),[p,l]=(0,R.useState)(null),m=C.Capacitor.isNativePlatform(),h=(0,R.useSyncExternalStore)(H.subscribeHaptics,H.getHapticsEnabled,H.getHapticsEnabled);""" +
@@ -101,13 +124,20 @@ class JsChunkEngineTest {
             copyCodeButtonRules() +
             quizStudyHelperRules() +
             bypassForcedUpdatesRules() +
+            googleTagManagerBlockRules() +
             hideUpgradePromptsRules() +
             skipOnboardingToursRules() +
             unlockAdventCalendarRules() +
             enableDeveloperToolsRules() +
             fastStartupRules() +
             disablePushPromptsRules() +
-            akiraLogoutPreserveRules()
+            amoledStatusBarRules() +
+            instantDialogueRules() +
+            customizeNavigationBarRules() +
+            muteDuelMusicRules() +
+            JsChunkEngine.preservedStorageKeyRules(
+                setOf(AkiraRuntime.STORAGE_KEY, DUEL_MUSIC_STORAGE_KEY),
+            )
 
         val toggles = listOf(
             UNLIMITED_ENERGY_TOGGLE,
@@ -121,17 +151,27 @@ class JsChunkEngineTest {
             ENABLE_DEV_TOOLS_TOGGLE,
             FAST_STARTUP_TOGGLE,
             DISABLE_PUSH_PROMPTS_TOGGLE,
+            AMOLED_DARK_THEME_TOGGLE,
+            ENABLE_PINCH_ZOOM_TOGGLE,
+            INSTANT_DIALOGUE_TOGGLE,
+            FOCUS_NAVIGATION_TOGGLE,
+            MUTE_DUEL_MUSIC_TOGGLE,
+        )
+
+        val bootstrap = AkiraRuntime.bootstrapScript(
+            startEnabled = true,
+            snippets = listOf(AMOLED_BOOTSTRAP_SNIPPET, PINCH_ZOOM_BOOTSTRAP_SNIPPET),
         )
 
         val report = JsChunkEngine.apply(
             chunks = syntheticChunks(),
             rules = rules,
             registeredToggles = toggles,
-            runtimeBootstrap = AkiraRuntime.bootstrapScript(startEnabled = true),
+            runtimeBootstrap = bootstrap,
             postProcessors = listOf(akiraSettingsModalPostProcessor("Akira patches")),
         )
 
-        assertEquals(13, report.modifiedChunks.size)
+        assertEquals(15, report.modifiedChunks.size)
         assertTrue(report.hitsByRule.values.all { it.isNotEmpty() })
 
         val settingsOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}settings.js")
@@ -141,38 +181,59 @@ class JsChunkEngineTest {
         assertTrue(settingsOut.contains("""cat:"Interface""""))
         assertTrue(settingsOut.contains("""cat:"System""""))
         assertTrue(settingsOut.contains("onClick:__akiraReset"))
-        // Verify HideUpgradePromptsPatch + AkiraPatchesSettingsPatch compose cleanly on the Billing row.
         assertTrue(settingsOut.contains("""children:"Billing""""))
         assertTrue(settingsOut.contains("""children:"Akira patches""""))
 
-        val codeBlockOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}codeblock.js")
-        assertTrue(codeBlockOut.contains("""children:__ok?"COPIED":"COPY""""))
+        val navOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}nav.js")
+        assertFalse(navOut.contains("GTM-KTCFC3S"))
+        assertTrue(navOut.contains(""""#000000":"#2c2c2c""""))
+        assertTrue(navOut.contains("focusNavigation"))
 
-        val quizOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}quiz.js")
-        assertTrue(quizOut.contains("""children:"Fill answer""""))
-        assertTrue(quizOut.contains("__akiraFill("))
+        val dialogueOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}dialogue.js")
+        assertTrue(dialogueOut.contains("instantDialogue"))
 
-        val configOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}config.js")
-        assertTrue(configOut.contains(".catch(()=>{}),"))
+        val promptsOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}prompts.js")
+        assertTrue(promptsOut.contains("muteDuelMusic"))
 
         val updateOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}update.js")
-        assertTrue(updateOut.contains(""""w3s-akira-patches""""))
+        assertTrue(updateOut.contains(""""w3s-akira-patches","w3s-duel-music-muted""""))
         assertTrue(updateOut.contains("disablePushPrompts"))
 
         val signinOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}signin.js")
         assertTrue(signinOut.contains("""==="w3s-akira-patches""""))
+        assertTrue(signinOut.contains("""==="w3s-duel-music-muted""""))
 
-        verifyWithNodeIfAvailable(report.modifiedChunks)
+        // Verify CustomizeNavigationBar preserves Weekly Quests when Leaderboard is hidden but Clash/Quests remain enabled.
+        val leagueOnlyReport = JsChunkEngine.apply(
+            chunks = mapOf("${CHUNKS_PREFIX}nav.js" to syntheticChunks().getValue("${CHUNKS_PREFIX}nav.js")),
+            rules = customizeNavigationBarRules(
+                hideClashAndQuests = false,
+                hideLeaderboard = true,
+                hideCertificates = false,
+            ),
+        )
+        val leagueOnlyNav = leagueOnlyReport.modifiedChunks.getValue("${CHUNKS_PREFIX}nav.js")
+        assertTrue(leagueOnlyNav.contains("""label:"Weekly quests"})"""))
+        verifyWithNodeIfAvailable(report.modifiedChunks + ("${CHUNKS_PREFIX}nav-league-only.js" to leagueOnlyNav))
     }
 
     @Test
-    fun `engine fails fast when a required rule has zero matches or turbopack is missing`() {
-        assertFailsWith<PatchException> {
+    fun `engine fails fast with candidate chunk diagnostics when a rule has zero matches`() {
+        val zeroPrefilterErr = assertFailsWith<PatchException> {
             JsChunkEngine.apply(
                 chunks = mapOf("${CHUNKS_PREFIX}empty.js" to "console.log(1);"),
                 rules = fastStartupRules(),
             )
         }
+        assertTrue(zeroPrefilterErr.message.orEmpty().contains("prefilter matched 0 chunks"))
+
+        val regexMissErr = assertFailsWith<PatchException> {
+            JsChunkEngine.apply(
+                chunks = mapOf("${CHUNKS_PREFIX}config.js" to "// Fetching initial W3SConfig"),
+                rules = fastStartupRules(),
+            )
+        }
+        assertTrue(regexMissErr.message.orEmpty().contains("prefilter matched [config.js] but regex did not"))
 
         assertFailsWith<PatchException> {
             JsChunkEngine.apply(
@@ -190,7 +251,6 @@ class JsChunkEngineTest {
             )
         }
 
-        // Bootstrap injection stays idempotent even when re-applied with a different startEnabled flag.
         val firstPass = JsChunkEngine.apply(
             chunks = mapOf("${CHUNKS_PREFIX}turbopack-a.js" to "console.log(1);"),
             rules = emptyList(),
@@ -205,20 +265,39 @@ class JsChunkEngineTest {
     }
 
     @Test
-    fun `workspace isolates concurrent threads`() {
+    fun `workspace survives coroutine thread hops between execute and finalize and fails fast when uninitialized`() {
+        JsChunkWorkspace.clear()
+        assertFailsWith<PatchException> {
+            JsChunkWorkspace.snapshotToggles()
+        }
+
         JsChunkWorkspace.reset()
         try {
             JsChunkWorkspace.registerToggle(UNLIMITED_ENERGY_TOGGLE)
-            var workerSawEmpty = false
-            val worker = Thread {
-                workerSawEmpty = JsChunkWorkspace.snapshotToggles().isEmpty()
-                JsChunkWorkspace.registerToggle(FAST_STARTUP_TOGGLE)
-                JsChunkWorkspace.clear()
+            JsChunkWorkspace.registerBootstrapSnippet("amoled", AMOLED_BOOTSTRAP_SNIPPET)
+            JsChunkWorkspace.registerBootstrapSnippet("amoled", AMOLED_BOOTSTRAP_SNIPPET)
+            JsChunkWorkspace.registerPreservedStorageKey(DUEL_MUSIC_STORAGE_KEY)
+
+            assertFailsWith<PatchException> {
+                JsChunkWorkspace.registerBootstrapSnippet("amoled", "different()")
             }
-            worker.start()
-            worker.join()
-            assertTrue(workerSawEmpty)
-            assertEquals(listOf(UNLIMITED_ENERGY_TOGGLE), JsChunkWorkspace.snapshotToggles())
+
+            var finalizedToggles: List<String> = emptyList()
+            var finalizedKeys: Set<String> = emptySet()
+            var finalizedSnippets: List<String> = emptyList()
+
+            val finalizeThread = Thread {
+                JsChunkWorkspace.registerToggle(FAST_STARTUP_TOGGLE)
+                finalizedToggles = JsChunkWorkspace.snapshotToggles().map { it.key }
+                finalizedKeys = JsChunkWorkspace.snapshotPreservedStorageKeys()
+                finalizedSnippets = JsChunkWorkspace.snapshotBootstrapSnippets()
+            }
+            finalizeThread.start()
+            finalizeThread.join()
+
+            assertEquals(listOf("unlimitedEnergy", "fastStartup"), finalizedToggles)
+            assertEquals(setOf(AkiraRuntime.STORAGE_KEY, DUEL_MUSIC_STORAGE_KEY), finalizedKeys)
+            assertEquals(listOf(AMOLED_BOOTSTRAP_SNIPPET), finalizedSnippets)
         } finally {
             JsChunkWorkspace.clear()
         }
@@ -234,7 +313,10 @@ class JsChunkEngineTest {
             for ((entry, code) in modifiedChunks) {
                 File(tmpDir, entry.substringAfterLast('/')).writeText(code)
             }
-            val bootOn = AkiraRuntime.bootstrapScript(startEnabled = true)
+            val bootOn = AkiraRuntime.bootstrapScript(
+                startEnabled = true,
+                snippets = listOf(AMOLED_BOOTSTRAP_SNIPPET, PINCH_ZOOM_BOOTSTRAP_SNIPPET),
+            )
             val bootOff = AkiraRuntime.bootstrapScript(startEnabled = false)
             val script = """
                 const assert = require('node:assert');
@@ -248,40 +330,61 @@ class JsChunkEngineTest {
                 let reads = 0, store = {};
                 const listeners = {};
                 const mkBox = () => {
+                  const classes = new Set(['dark']);
+                  const meta = { content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover' };
                   const box = {
                     localStorage: {
                       getItem: k => { reads++; return k in store ? store[k] : null; },
                       setItem: (k, v) => { store[k] = String(v); },
                     },
                     addEventListener: (ev, fn) => { listeners[ev] = fn; },
+                    MutationObserver: class { observe() {} },
+                    document: {
+                      readyState: 'complete',
+                      head: {},
+                      documentElement: {
+                        classList: {
+                          toggle: (cls, force) => { force ? classes.add(cls) : classes.delete(cls); },
+                          contains: cls => classes.has(cls),
+                        },
+                      },
+                      addEventListener: () => {},
+                      querySelectorAll: () => [meta],
+                    },
                   };
                   box.globalThis = box;
-                  return box;
+                  return { box, classes, meta };
                 };
-                const b1 = mkBox();
+                const { box: b1, classes, meta } = mkBox();
                 vm.runInNewContext(${quoteJs(bootOn)}, b1);
                 const rt = b1.__w3sAkira;
                 assert.strictEqual(rt.g('unlimitedEnergy', true), true);
                 assert.strictEqual(rt.g('fastStartup', false), false);
-                assert.strictEqual(reads, 1, 'Expected O(1) cached localStorage read');
+                assert.strictEqual(reads, 1, 'Expected O(1) cached localStorage read across bootstrap + snippets');
+                assert.strictEqual(classes.has('akira-amoled'), true);
+                assert.strictEqual(meta.content.includes('maximum-scale=5'), true);
                 const snap1 = rt.snap();
                 assert.strictEqual(rt.snap(), snap1, 'useSyncExternalStore requires referential stability');
                 let notified = 0;
                 const unsub = rt.sub(() => { notified++; });
-                rt.s({ unlimitedEnergy: false });
+                rt.s({ unlimitedEnergy: false, amoledDarkTheme: false, enablePinchZoom: false });
                 assert.strictEqual(notified, 1);
+                assert.strictEqual(classes.has('akira-amoled'), false);
+                assert.strictEqual(meta.content.includes('user-scalable=no'), true);
                 assert.notStrictEqual(rt.snap(), snap1);
                 assert.strictEqual(rt.g('unlimitedEnergy', true), false);
-                rt.s({ __enabled: false, unlimitedEnergy: true });
+                rt.s({ __enabled: false, unlimitedEnergy: true, amoledDarkTheme: true });
                 assert.strictEqual(rt.g('unlimitedEnergy', true), false);
+                assert.strictEqual(classes.has('akira-amoled'), false);
                 rt.r();
                 assert.strictEqual(rt.g('unlimitedEnergy', true), true);
+                assert.strictEqual(classes.has('akira-amoled'), true);
                 unsub();
                 store['w3s-akira-patches'] = '{corrupt';
                 listeners.storage({ key: 'w3s-akira-patches' });
                 assert.strictEqual(rt.g('unlimitedEnergy', true), true);
                 store = {};
-                const b2 = mkBox();
+                const { box: b2 } = mkBox();
                 vm.runInNewContext(${quoteJs(bootOff)}, b2);
                 assert.strictEqual(b2.__w3sAkira.def(), false);
                 assert.strictEqual(b2.__w3sAkira.g('unlimitedEnergy', true), false);

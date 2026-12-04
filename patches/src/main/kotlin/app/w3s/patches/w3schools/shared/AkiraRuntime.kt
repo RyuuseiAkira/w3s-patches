@@ -17,15 +17,20 @@ internal object AkiraRuntime {
 
     const val KEY_UNLIMITED_ENERGY = "unlimitedEnergy"
     const val KEY_UNLOCK_CURRICULUM = "unlockCurriculum"
+    const val KEY_COPY_CODE_BUTTON = "copyCodeButton"
+    const val KEY_QUIZ_STUDY_HELPER = "quizStudyHelper"
     const val KEY_BYPASS_FORCED_UPDATES = "bypassForcedUpdates"
     const val KEY_HIDE_UPGRADE_PROMPTS = "hideUpgradePrompts"
+    const val KEY_SKIP_ONBOARDING_TOURS = "skipOnboardingTours"
+    const val KEY_UNLOCK_ADVENT_CALENDAR = "unlockAdventCalendar"
     const val KEY_ENABLE_DEV_TOOLS = "enableDevTools"
     const val KEY_FAST_STARTUP = "fastStartup"
     const val KEY_DISABLE_PUSH_PROMPTS = "disablePushPrompts"
-    const val KEY_COPY_CODE_BUTTON = "copyCodeButton"
-    const val KEY_QUIZ_STUDY_HELPER = "quizStudyHelper"
-    const val KEY_SKIP_ONBOARDING_TOURS = "skipOnboardingTours"
-    const val KEY_UNLOCK_ADVENT_CALENDAR = "unlockAdventCalendar"
+    const val KEY_AMOLED_DARK_THEME = "amoledDarkTheme"
+    const val KEY_ENABLE_PINCH_ZOOM = "enablePinchZoom"
+    const val KEY_INSTANT_DIALOGUE = "instantDialogue"
+    const val KEY_FOCUS_NAVIGATION = "focusNavigation"
+    const val KEY_MUTE_DUEL_MUSIC = "muteDuelMusic"
 
     fun jsEscape(value: String): String = buildString(value.length + 8) {
         for (ch in value) {
@@ -46,12 +51,14 @@ internal object AkiraRuntime {
     /**
      * One-shot bootstrap script injected at the head of the Turbopack runtime chunk (`turbopack-*.js`).
      * Exposes `globalThis.__w3sAkira` with an O(1) in-memory cache and React `useSyncExternalStore`
-     * subscription hooks (`sub`/`snap`), avoiding repeated synchronous `localStorage.getItem` +
-     * `JSON.parse` calls inside React render loops.
+     * subscription hooks (`sub`/`snap`), followed by any registered pre-React bootstrap snippets.
      */
-    fun bootstrapScript(startEnabled: Boolean = true): String {
+    fun bootstrapScript(
+        startEnabled: Boolean = true,
+        snippets: Collection<String> = emptyList(),
+    ): String {
         val defMaster = if (startEnabled) "!0" else "!1"
-        return "($BOOTSTRAP_MARKER(()=>{" +
+        val base = "($BOOTSTRAP_MARKER(()=>{" +
             "let k=\"$STORAGE_KEY\",d=$defMaster,c=null,l=new Set," +
             "R=()=>{if(c)return c;try{let v=JSON.parse(localStorage.getItem(k)||\"{}\");return c=v&&\"object\"==typeof v&&!Array.isArray(v)?v:{}}catch{return c={}}}," +
             "N=()=>{l.forEach(f=>{try{f()}catch{}})}," +
@@ -62,6 +69,15 @@ internal object AkiraRuntime {
             "s:S,r:()=>S({}),snap:R,sub:f=>(l.add(f),()=>l.delete(f)),def:()=>d" +
             "}" +
             "})());"
+        if (snippets.isEmpty()) return base
+        return buildString(base.length + snippets.sumOf { it.length + 16 }) {
+            append(base)
+            for (snippet in snippets) {
+                append("try{")
+                append(snippet)
+                append("}catch{}")
+            }
+        }
     }
 
     /**

@@ -9,7 +9,6 @@ import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
 import app.w3s.patches.w3schools.shared.AkiraRuntime
 import app.w3s.patches.w3schools.shared.AkiraToggleSpec
 import app.w3s.patches.w3schools.shared.ChunkPostProcessor
-import app.w3s.patches.w3schools.shared.ChunkRule
 import app.w3s.patches.w3schools.shared.Constants.CATEGORY_INTERFACE
 import app.w3s.patches.w3schools.shared.Constants.CATEGORY_ORDER
 import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
@@ -40,14 +39,6 @@ private val VERSION_FOOTER_REGEX = Regex(
     """(\(0,$IDENT\.jsx\)\("div",\{className:"w-full pt-2",children:\(0,$IDENT\.jsx\)\($IDENT,\{className:"text-center text-\[color:var\(--profile-settings-helper-text\)\]"\}\)\}\))""",
 )
 
-private val LOGOUT_PRESERVE_ARRAY_REGEX = Regex(
-    """(let $IDENT=\[[^\]]*?$IDENT\.HAPTICS_ENABLED_PREFIX[^\]]*?)(\];async function $IDENT\(\)\{await \(0,$IDENT\.signOut\)\(\))""",
-)
-
-private val SIGNIN_LOGOUT_FILTER_REGEX = Regex(
-    """(Object\.keys\(localStorage\)\.filter\(($IDENT)=>\2\.startsWith\($IDENT\.HAPTICS_ENABLED_PREFIX\))(\))""",
-)
-
 private fun buildGroupedSectionsJs(specs: List<AkiraToggleSpec>): String {
     val grouped = LinkedHashMap<String, MutableList<AkiraToggleSpec>>()
     for (category in CATEGORY_ORDER) {
@@ -74,28 +65,6 @@ internal fun isValidMenuTitle(value: String?): Boolean {
     return trimmed.length in 1..MAX_MENU_TITLE_LENGTH && trimmed.none { it < ' ' }
 }
 
-internal fun akiraLogoutPreserveRules(): List<ChunkRule> {
-    val storageKey = AkiraRuntime.STORAGE_KEY
-    return listOf(
-        ChunkRule(
-            id = "AkiraPatchesSettings.logoutPreserveArray",
-            prefilter = { it.contains("HAPTICS_ENABLED_PREFIX") && it.contains("localStorage.clear") },
-            regex = LOGOUT_PRESERVE_ARRAY_REGEX,
-            transform = { match ->
-                """${match.groupValues[1]},"$storageKey"${match.groupValues[2]}"""
-            },
-        ),
-        ChunkRule(
-            id = "AkiraPatchesSettings.signInLogoutFilter",
-            prefilter = { it.contains("HAPTICS_ENABLED_PREFIX") && it.contains("localStorage.clear") },
-            regex = SIGNIN_LOGOUT_FILTER_REGEX,
-            transform = { match ->
-                """${match.groupValues[1]}||${match.groupValues[2]}==="$storageKey"${match.groupValues[3]}"""
-            },
-        ),
-    )
-}
-
 internal fun akiraSettingsModalPostProcessor(
     menuTitle: String = "Akira patches",
 ): ChunkPostProcessor = ChunkPostProcessor { chunks, modifiedKeys, registeredToggles, hitsByRule ->
@@ -118,7 +87,6 @@ internal fun akiraSettingsModalPostProcessor(
     val reactMod = headerMatch.groupValues[3]
     val hapticsMod = headerMatch.groupValues[4]
 
-    // Referentially stable empty snapshot prevents useSyncExternalStore tear/loop if bootstrap hasn't run.
     val stateHookCode =
         """let __akiraEmpty={},""" +
             """__akiraRt=globalThis.${AkiraRuntime.HELPER_GLOBAL}||{g:(k,f)=>f,s:()=>{},r:()=>{},snap:()=>__akiraEmpty,sub:()=>()=>{},def:()=>!0},""" +
@@ -177,7 +145,7 @@ internal fun akiraSettingsModalPostProcessor(
 @Suppress("unused")
 val akiraPatchesSettingsPatch = patch(
     name = "Akira patches menu",
-    description = "Adds an \"Akira patches\" menu in Profile -> Settings matching the app UI to toggle installed JS patches (Unlimited energy, Unlock curriculum map, Copy code button, Quiz study helper, Bypass forced updates, Hide upgrade prompts, Skip onboarding tours, Unlock Lynx Advent calendar, Enable developer tools, Fast startup, Disable push notification prompts) on/off at runtime.",
+    description = "Adds an \"Akira patches\" menu in Profile -> Settings, matching the app UI, to turn installed runtime patches on/off grouped by category.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
@@ -205,7 +173,6 @@ val akiraPatchesSettingsPatch = patch(
         val resolvedTitle = menuTitle?.trim()?.takeIf { it.isNotEmpty() } ?: "Akira patches"
 
         JsChunkWorkspace.configureRuntime(startEnabled = initialMaster)
-        JsChunkWorkspace.registerRules(akiraLogoutPreserveRules())
         JsChunkWorkspace.registerPostProcessor(akiraSettingsModalPostProcessor(resolvedTitle))
     }
 }
