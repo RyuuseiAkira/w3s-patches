@@ -151,7 +151,7 @@ val disableTelemetryPatch = patch(
         }
 
         if (gtmEnabled) {
-            JsChunkWorkspace.registerRules(googleTagManagerBlockRules())
+            JsChunkWorkspace.registerRules("Disable tracking and analytics", googleTagManagerBlockRules())
         }
     }
 }

@@ -28,7 +28,7 @@ patches {
 
 // Host-only source set for generatePatchesList so PatchListGenerator classes and gson
 // are never compiled into the shipped .mpp archive or processed by D8 / AnimalSniffer.
-val patchListGenerator by sourceSets.creating {
+val patchListGenerator = sourceSets.create("patchListGenerator") {
     compileClasspath += sourceSets["main"].compileClasspath
     runtimeClasspath += sourceSets["main"].runtimeClasspath
 }

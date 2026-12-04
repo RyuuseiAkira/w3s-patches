@@ -63,6 +63,6 @@ val enableDeveloperToolsPatch = patch(
         }
 
         JsChunkWorkspace.registerToggle(ENABLE_DEV_TOOLS_TOGGLE)
-        JsChunkWorkspace.registerRules(enableDeveloperToolsRules())
+        JsChunkWorkspace.registerRules("Enable developer tools", enableDeveloperToolsRules())
     }
 }

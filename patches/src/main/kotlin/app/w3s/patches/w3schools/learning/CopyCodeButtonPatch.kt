@@ -104,6 +104,6 @@ val copyCodeButtonPatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(COPY_CODE_BUTTON_TOGGLE)
-        JsChunkWorkspace.registerRules(copyCodeButtonRules())
+        JsChunkWorkspace.registerRules("Copy code button", copyCodeButtonRules())
     }
 }

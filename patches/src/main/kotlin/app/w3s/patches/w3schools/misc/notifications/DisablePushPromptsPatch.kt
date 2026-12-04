@@ -68,6 +68,6 @@ val disablePushPromptsPatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(DISABLE_PUSH_PROMPTS_TOGGLE)
-        JsChunkWorkspace.registerRules(disablePushPromptsRules())
+        JsChunkWorkspace.registerRules("Disable push notification prompts", disablePushPromptsRules())
     }
 }

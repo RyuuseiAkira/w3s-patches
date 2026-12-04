@@ -136,6 +136,6 @@ val unlimitedEnergyPatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(UNLIMITED_ENERGY_TOGGLE)
-        JsChunkWorkspace.registerRules(unlimitedEnergyRules())
+        JsChunkWorkspace.registerRules("Unlimited energy", unlimitedEnergyRules())
     }
 }

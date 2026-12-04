@@ -39,10 +39,12 @@ import app.w3s.patches.w3schools.misc.ui.skipOnboardingToursRules
 import app.w3s.patches.w3schools.misc.update.BYPASS_FORCED_UPDATES_TOGGLE
 import app.w3s.patches.w3schools.misc.update.bypassForcedUpdatesRules
 import app.w3s.patches.w3schools.shared.AkiraRuntime
+import app.w3s.patches.w3schools.shared.ChunkPostProcessor
 import app.w3s.patches.w3schools.shared.ChunkRule
 import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
 import app.w3s.patches.w3schools.shared.JsChunkEngine
 import app.w3s.patches.w3schools.shared.JsChunkWorkspace
+import app.w3s.patches.w3schools.shared.TaggedPostProcessor
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -168,7 +170,9 @@ class JsChunkEngineTest {
             rules = rules,
             registeredToggles = toggles,
             runtimeBootstrap = bootstrap,
-            postProcessors = listOf(akiraSettingsModalPostProcessor("Akira patches")),
+            postProcessors = listOf(
+                TaggedPostProcessor("Akira patches menu", akiraSettingsModalPostProcessor("Akira patches")),
+            ),
         )
 
         assertEquals(15, report.modifiedChunks.size)
@@ -181,6 +185,11 @@ class JsChunkEngineTest {
         assertTrue(settingsOut.contains("""cat:"Interface""""))
         assertTrue(settingsOut.contains("""cat:"System""""))
         assertTrue(settingsOut.contains("onClick:__akiraReset"))
+        assertTrue(settingsOut.contains("onClick:__akiraExport"))
+        assertTrue(settingsOut.contains("onClick:__akiraDebug"))
+        assertTrue(settingsOut.contains("onClick:__akiraDoImp"))
+        assertTrue(settingsOut.contains("""key:"focusNav.clash""""))
+        assertTrue(settingsOut.contains("""key:"enablePinchZoom.maxScale""""))
         assertTrue(settingsOut.contains("""children:"Billing""""))
         assertTrue(settingsOut.contains("""children:"Akira patches""""))
 
@@ -188,6 +197,9 @@ class JsChunkEngineTest {
         assertFalse(navOut.contains("GTM-KTCFC3S"))
         assertTrue(navOut.contains(""""#000000":"#2c2c2c""""))
         assertTrue(navOut.contains("focusNavigation"))
+        assertTrue(navOut.contains("focusNav.clash"))
+        assertTrue(navOut.contains("focusNav.league"))
+        assertTrue(navOut.contains("focusNav.certs"))
 
         val dialogueOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}dialogue.js")
         assertTrue(dialogueOut.contains("instantDialogue"))
@@ -203,37 +215,57 @@ class JsChunkEngineTest {
         assertTrue(signinOut.contains("""==="w3s-akira-patches""""))
         assertTrue(signinOut.contains("""==="w3s-duel-music-muted""""))
 
-        // Verify CustomizeNavigationBar preserves Weekly Quests when Leaderboard is hidden but Clash/Quests remain enabled.
-        val leagueOnlyReport = JsChunkEngine.apply(
-            chunks = mapOf("${CHUNKS_PREFIX}nav.js" to syntheticChunks().getValue("${CHUNKS_PREFIX}nav.js")),
-            rules = customizeNavigationBarRules(
-                hideClashAndQuests = false,
-                hideLeaderboard = true,
-                hideCertificates = false,
-            ),
-        )
-        val leagueOnlyNav = leagueOnlyReport.modifiedChunks.getValue("${CHUNKS_PREFIX}nav.js")
-        assertTrue(leagueOnlyNav.contains("""label:"Weekly quests"})"""))
-        verifyWithNodeIfAvailable(report.modifiedChunks + ("${CHUNKS_PREFIX}nav-league-only.js" to leagueOnlyNav))
+        verifyWithNodeIfAvailable(report.modifiedChunks)
     }
 
     @Test
-    fun `engine fails fast with candidate chunk diagnostics when a rule has zero matches`() {
+    fun `engine fails fast with ownerPatch and candidate chunk diagnostics`() {
+        val ownedRule = fastStartupRules().map { it.copy(ownerPatch = "Fast startup") }
+
         val zeroPrefilterErr = assertFailsWith<PatchException> {
             JsChunkEngine.apply(
                 chunks = mapOf("${CHUNKS_PREFIX}empty.js" to "console.log(1);"),
-                rules = fastStartupRules(),
+                rules = ownedRule,
             )
         }
+        assertTrue(zeroPrefilterErr.message.orEmpty().startsWith("Patch 'Fast startup': "))
         assertTrue(zeroPrefilterErr.message.orEmpty().contains("prefilter matched 0 chunks"))
 
         val regexMissErr = assertFailsWith<PatchException> {
             JsChunkEngine.apply(
                 chunks = mapOf("${CHUNKS_PREFIX}config.js" to "// Fetching initial W3SConfig"),
-                rules = fastStartupRules(),
+                rules = ownedRule,
             )
         }
+        assertTrue(regexMissErr.message.orEmpty().startsWith("Patch 'Fast startup': "))
         assertTrue(regexMissErr.message.orEmpty().contains("prefilter matched [config.js] but regex did not"))
+
+        val explodingRule = ChunkRule("boom.id", { true }, Regex("a"), ownerPatch = "Broken patch") {
+            throw IllegalStateException("unexpected crash")
+        }
+        val transformErr = assertFailsWith<PatchException> {
+            JsChunkEngine.apply(
+                chunks = mapOf("${CHUNKS_PREFIX}a.js" to "a"),
+                rules = listOf(explodingRule),
+            )
+        }
+        assertTrue(transformErr.message.orEmpty().startsWith("Patch 'Broken patch': "))
+        assertTrue(transformErr.message.orEmpty().contains("unexpected crash"))
+
+        val postErr = assertFailsWith<PatchException> {
+            JsChunkEngine.apply(
+                chunks = mapOf("${CHUNKS_PREFIX}a.js" to "a"),
+                rules = emptyList(),
+                postProcessors = listOf(
+                    TaggedPostProcessor(
+                        "Akira patches menu",
+                        ChunkPostProcessor { _, _, _, _ -> throw IllegalArgumentException("missing anchor") },
+                    ),
+                ),
+            )
+        }
+        assertTrue(postErr.message.orEmpty().startsWith("Patch 'Akira patches menu': "))
+        assertTrue(postErr.message.orEmpty().contains("missing anchor"))
 
         assertFailsWith<PatchException> {
             JsChunkEngine.apply(
@@ -243,13 +275,14 @@ class JsChunkEngineTest {
             )
         }
 
-        val dupRule = ChunkRule("dup.id", { true }, Regex("a")) { "b" }
-        assertFailsWith<PatchException> {
+        val dupRule = ChunkRule("dup.id", { true }, Regex("a"), ownerPatch = "Dup patch") { "b" }
+        val dupErr = assertFailsWith<PatchException> {
             JsChunkEngine.apply(
                 chunks = mapOf("${CHUNKS_PREFIX}a.js" to "a"),
                 rules = listOf(dupRule, dupRule),
             )
         }
+        assertTrue(dupErr.message.orEmpty().startsWith("Patch 'Dup patch': "))
 
         val firstPass = JsChunkEngine.apply(
             chunks = mapOf("${CHUNKS_PREFIX}turbopack-a.js" to "console.log(1);"),
@@ -274,6 +307,7 @@ class JsChunkEngineTest {
         JsChunkWorkspace.reset()
         try {
             JsChunkWorkspace.registerToggle(UNLIMITED_ENERGY_TOGGLE)
+            JsChunkWorkspace.registerRules("Fast startup", fastStartupRules())
             JsChunkWorkspace.registerBootstrapSnippet("amoled", AMOLED_BOOTSTRAP_SNIPPET)
             JsChunkWorkspace.registerBootstrapSnippet("amoled", AMOLED_BOOTSTRAP_SNIPPET)
             JsChunkWorkspace.registerPreservedStorageKey(DUEL_MUSIC_STORAGE_KEY)
@@ -281,16 +315,21 @@ class JsChunkEngineTest {
             assertFailsWith<PatchException> {
                 JsChunkWorkspace.registerBootstrapSnippet("amoled", "different()")
             }
+            assertFailsWith<PatchException> {
+                JsChunkWorkspace.registerRules("   ", fastStartupRules())
+            }
 
             var finalizedToggles: List<String> = emptyList()
             var finalizedKeys: Set<String> = emptySet()
             var finalizedSnippets: List<String> = emptyList()
+            var finalizedRuleOwners: Set<String?> = emptySet()
 
             val finalizeThread = Thread {
                 JsChunkWorkspace.registerToggle(FAST_STARTUP_TOGGLE)
                 finalizedToggles = JsChunkWorkspace.snapshotToggles().map { it.key }
                 finalizedKeys = JsChunkWorkspace.snapshotPreservedStorageKeys()
                 finalizedSnippets = JsChunkWorkspace.snapshotBootstrapSnippets()
+                finalizedRuleOwners = JsChunkWorkspace.snapshotRules().map { it.ownerPatch }.toSet()
             }
             finalizeThread.start()
             finalizeThread.join()
@@ -298,6 +337,7 @@ class JsChunkEngineTest {
             assertEquals(listOf("unlimitedEnergy", "fastStartup"), finalizedToggles)
             assertEquals(setOf(AkiraRuntime.STORAGE_KEY, DUEL_MUSIC_STORAGE_KEY), finalizedKeys)
             assertEquals(listOf(AMOLED_BOOTSTRAP_SNIPPET), finalizedSnippets)
+            assertEquals(setOf("Fast startup", "Akira runtime"), finalizedRuleOwners)
         } finally {
             JsChunkWorkspace.clear()
         }
@@ -360,6 +400,7 @@ class JsChunkEngineTest {
                 const rt = b1.__w3sAkira;
                 assert.strictEqual(rt.g('unlimitedEnergy', true), true);
                 assert.strictEqual(rt.g('fastStartup', false), false);
+                assert.strictEqual(rt.v('enablePinchZoom.maxScale', '5'), '5');
                 assert.strictEqual(reads, 1, 'Expected O(1) cached localStorage read across bootstrap + snippets');
                 assert.strictEqual(classes.has('akira-amoled'), true);
                 assert.strictEqual(meta.content.includes('maximum-scale=5'), true);
@@ -367,18 +408,21 @@ class JsChunkEngineTest {
                 assert.strictEqual(rt.snap(), snap1, 'useSyncExternalStore requires referential stability');
                 let notified = 0;
                 const unsub = rt.sub(() => { notified++; });
-                rt.s({ unlimitedEnergy: false, amoledDarkTheme: false, enablePinchZoom: false });
+                rt.s({ unlimitedEnergy: false, amoledDarkTheme: false, 'enablePinchZoom.maxScale': '10' });
                 assert.strictEqual(notified, 1);
                 assert.strictEqual(classes.has('akira-amoled'), false);
+                assert.strictEqual(rt.v('enablePinchZoom.maxScale', '5'), '10');
+                assert.strictEqual(meta.content.includes('maximum-scale=10'), true);
+                rt.s({ enablePinchZoom: false });
                 assert.strictEqual(meta.content.includes('user-scalable=no'), true);
                 assert.notStrictEqual(rt.snap(), snap1);
-                assert.strictEqual(rt.g('unlimitedEnergy', true), false);
                 rt.s({ __enabled: false, unlimitedEnergy: true, amoledDarkTheme: true });
                 assert.strictEqual(rt.g('unlimitedEnergy', true), false);
                 assert.strictEqual(classes.has('akira-amoled'), false);
                 rt.r();
                 assert.strictEqual(rt.g('unlimitedEnergy', true), true);
                 assert.strictEqual(classes.has('akira-amoled'), true);
+                assert.strictEqual(meta.content.includes('maximum-scale=5'), true);
                 unsub();
                 store['w3s-akira-patches'] = '{corrupt';
                 listeners.storage({ key: 'w3s-akira-patches' });

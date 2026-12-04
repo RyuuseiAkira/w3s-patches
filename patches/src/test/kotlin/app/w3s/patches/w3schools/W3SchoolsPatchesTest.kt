@@ -51,68 +51,27 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class W3SchoolsPatchesTest {
-    private val allToggleSpecs = listOf(
-        UNLIMITED_ENERGY_TOGGLE,
-        UNLOCK_CURRICULUM_TOGGLE,
-        COPY_CODE_BUTTON_TOGGLE,
-        QUIZ_STUDY_HELPER_TOGGLE,
-        BYPASS_FORCED_UPDATES_TOGGLE,
-        HIDE_UPGRADE_PROMPTS_TOGGLE,
-        SKIP_ONBOARDING_TOURS_TOGGLE,
-        UNLOCK_ADVENT_CALENDAR_TOGGLE,
-        ENABLE_DEV_TOOLS_TOGGLE,
-        FAST_STARTUP_TOGGLE,
-        DISABLE_PUSH_PROMPTS_TOGGLE,
-        AMOLED_DARK_THEME_TOGGLE,
-        ENABLE_PINCH_ZOOM_TOGGLE,
-        INSTANT_DIALOGUE_TOGGLE,
-        FOCUS_NAVIGATION_TOGGLE,
-        MUTE_DUEL_MUSIC_TOGGLE,
-    )
-
-    @Test
-    fun `all toggle specs have unique non-blank keys, valid categories, and copy`() {
-        val keys = allToggleSpecs.map { it.key }
-        assertEquals(16, keys.size)
-        assertEquals(keys.size, keys.toSet().size, "Duplicate toggle keys found")
-        for (spec in allToggleSpecs) {
-            assertTrue(spec.key.isNotBlank())
-            assertTrue(spec.title.isNotBlank())
-            assertTrue(spec.description.isNotBlank())
-            assertTrue(spec.category in Constants.CATEGORY_ORDER, "Unknown category: ${spec.category}")
-            assertFalse(spec.key.contains('"'))
-        }
-    }
-
-    @Test
-    fun `enabledExpr and bootstrapScript emit compact runtime calls, snippets, and master defaults`() {
-        val exprTrue = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_UNLIMITED_ENERGY, defaultEnabled = true)
-        assertEquals(
-            """(globalThis.__w3sAkira?.g("unlimitedEnergy",!0)??!0)""",
-            exprTrue,
+    companion object {
+        internal val allToggleSpecs = listOf(
+            UNLIMITED_ENERGY_TOGGLE,
+            UNLOCK_CURRICULUM_TOGGLE,
+            COPY_CODE_BUTTON_TOGGLE,
+            QUIZ_STUDY_HELPER_TOGGLE,
+            BYPASS_FORCED_UPDATES_TOGGLE,
+            HIDE_UPGRADE_PROMPTS_TOGGLE,
+            SKIP_ONBOARDING_TOURS_TOGGLE,
+            UNLOCK_ADVENT_CALENDAR_TOGGLE,
+            ENABLE_DEV_TOOLS_TOGGLE,
+            FAST_STARTUP_TOGGLE,
+            DISABLE_PUSH_PROMPTS_TOGGLE,
+            AMOLED_DARK_THEME_TOGGLE,
+            ENABLE_PINCH_ZOOM_TOGGLE,
+            INSTANT_DIALOGUE_TOGGLE,
+            FOCUS_NAVIGATION_TOGGLE,
+            MUTE_DUEL_MUSIC_TOGGLE,
         )
 
-        val exprFalse = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_FAST_STARTUP, defaultEnabled = false)
-        assertEquals(
-            """(globalThis.__w3sAkira?.g("fastStartup",!1)??!1)""",
-            exprFalse,
-        )
-
-        val bootOn = AkiraRuntime.bootstrapScript(
-            startEnabled = true,
-            snippets = listOf("globalThis.__s1=1", "globalThis.__s2=2"),
-        )
-        assertTrue(bootOn.contains("""k="w3s-akira-patches",d=!0"""))
-        assertTrue(bootOn.contains("try{globalThis.__s1=1}catch{}try{globalThis.__s2=2}catch{}"))
-        val bootOff = AkiraRuntime.bootstrapScript(startEnabled = false)
-        assertTrue(bootOff.contains("""k="w3s-akira-patches",d=!1"""))
-
-        assertEquals("""a\u003c/script>\"b\nc""", AkiraRuntime.jsEscape("a</script>\"b\nc"))
-    }
-
-    @Test
-    fun `all user-facing patches declare category, description, and W3Schools compatibility`() {
-        val allPatches = listOf(
+        internal val allPatches = listOf(
             akiraPatchesSettingsPatch,
             unlimitedEnergyPatch,
             unlockCurriculumMapPatch,
@@ -133,7 +92,71 @@ class W3SchoolsPatchesTest {
             customizeNavigationBarPatch,
             muteDuelMusicPatch,
         )
+    }
 
+    @Test
+    fun `all toggle specs and sub-options have unique non-blank keys, valid categories, and copy`() {
+        val keys = allToggleSpecs.map { it.key }
+        assertEquals(16, keys.size)
+        assertEquals(keys.size, keys.toSet().size, "Duplicate toggle keys found")
+
+        val subKeys = allToggleSpecs.flatMap { it.subOptions }.map { it.key }
+        assertEquals(4, subKeys.size)
+        assertEquals(subKeys.size, subKeys.toSet().size, "Duplicate sub-option keys found")
+        assertTrue((keys.toSet() intersect subKeys.toSet()).isEmpty(), "Toggle and sub-option keys must not collide")
+
+        for (spec in allToggleSpecs) {
+            assertTrue(spec.key.isNotBlank())
+            assertTrue(spec.title.isNotBlank())
+            assertTrue(spec.description.isNotBlank())
+            assertTrue(spec.category in Constants.CATEGORY_ORDER, "Unknown category: ${spec.category}")
+            assertFalse(spec.key.contains('"'))
+            for (sub in spec.subOptions) {
+                assertTrue(sub.key.isNotBlank())
+                assertTrue(sub.title.isNotBlank())
+                assertFalse(sub.key.contains('"'))
+                if (sub.choices.isNotEmpty()) {
+                    assertTrue(sub.defaultValue in sub.choices.map { it.value })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `enabledExpr, stringExpr, and bootstrapScript emit compact runtime calls, snippets, and master defaults`() {
+        val exprTrue = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_UNLIMITED_ENERGY, defaultEnabled = true)
+        assertEquals(
+            """(globalThis.__w3sAkira?.g("unlimitedEnergy",!0)??!0)""",
+            exprTrue,
+        )
+
+        val exprFalse = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_FAST_STARTUP, defaultEnabled = false)
+        assertEquals(
+            """(globalThis.__w3sAkira?.g("fastStartup",!1)??!1)""",
+            exprFalse,
+        )
+
+        val strExpr = AkiraRuntime.stringExpr(AkiraRuntime.SUBKEY_PINCH_ZOOM_MAX_SCALE, "5")
+        assertEquals(
+            """(globalThis.__w3sAkira?.v("enablePinchZoom.maxScale","5")??"5")""",
+            strExpr,
+        )
+
+        val bootOn = AkiraRuntime.bootstrapScript(
+            startEnabled = true,
+            snippets = listOf("globalThis.__s1=1", "globalThis.__s2=2"),
+        )
+        assertTrue(bootOn.contains("""k="w3s-akira-patches",d=!0"""))
+        assertTrue(bootOn.contains("""v:(p,f)=>{let o=R();return"string"==typeof o[p]?o[p]:f}"""))
+        assertTrue(bootOn.contains("try{globalThis.__s1=1}catch{}try{globalThis.__s2=2}catch{}"))
+        val bootOff = AkiraRuntime.bootstrapScript(startEnabled = false)
+        assertTrue(bootOff.contains("""k="w3s-akira-patches",d=!1"""))
+
+        assertEquals("""a\u003c/script>\"b\nc""", AkiraRuntime.jsEscape("a</script>\"b\nc"))
+    }
+
+    @Test
+    fun `all user-facing patches declare category, description, and W3Schools compatibility`() {
         assertEquals(19, allPatches.size)
         assertEquals(allPatches.size, allPatches.map { it.name }.toSet().size)
         for (p in allPatches) {
@@ -190,6 +213,22 @@ class W3SchoolsPatchesTest {
             }
         } finally {
             titleOpt.reset()
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        val zoomScaleOpt = enablePinchToZoomPatch.options["maxZoomScale"] as Option<String>
+        assertEquals("5", zoomScaleOpt.default)
+        try {
+            zoomScaleOpt.value = "8"
+            assertEquals("8", zoomScaleOpt.value)
+            assertFailsWith<OptionException.ValueValidationException> {
+                zoomScaleOpt.value = "99"
+            }
+            assertFailsWith<OptionException.ValueValidationException> {
+                zoomScaleOpt.value = ""
+            }
+        } finally {
+            zoomScaleOpt.reset()
         }
 
         assertEquals(true, disableTelemetryPatch.options["disableMetaSdk"].default)

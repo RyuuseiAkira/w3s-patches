@@ -1,6 +1,19 @@
 // patches/src/main/kotlin/app/w3s/patches/w3schools/shared/AkiraRuntime.kt
 package app.w3s.patches.w3schools.shared
 
+internal data class AkiraChoiceSpec(
+    val label: String,
+    val value: String,
+)
+
+internal data class AkiraSubOptionSpec(
+    val key: String,
+    val title: String,
+    val defaultBoolean: Boolean? = null,
+    val defaultValue: String? = null,
+    val choices: List<AkiraChoiceSpec> = emptyList(),
+)
+
 internal data class AkiraToggleSpec(
     val key: String,
     val title: String,
@@ -8,6 +21,7 @@ internal data class AkiraToggleSpec(
     val category: String,
     val defaultEnabled: Boolean = true,
     val requiresReload: Boolean = false,
+    val subOptions: List<AkiraSubOptionSpec> = emptyList(),
 )
 
 internal object AkiraRuntime {
@@ -32,6 +46,11 @@ internal object AkiraRuntime {
     const val KEY_FOCUS_NAVIGATION = "focusNavigation"
     const val KEY_MUTE_DUEL_MUSIC = "muteDuelMusic"
 
+    const val SUBKEY_FOCUS_NAV_CLASH = "focusNav.clash"
+    const val SUBKEY_FOCUS_NAV_LEAGUE = "focusNav.league"
+    const val SUBKEY_FOCUS_NAV_CERTS = "focusNav.certs"
+    const val SUBKEY_PINCH_ZOOM_MAX_SCALE = "enablePinchZoom.maxScale"
+
     fun jsEscape(value: String): String = buildString(value.length + 8) {
         for (ch in value) {
             when (ch) {
@@ -50,8 +69,9 @@ internal object AkiraRuntime {
 
     /**
      * One-shot bootstrap script injected at the head of the Turbopack runtime chunk (`turbopack-*.js`).
-     * Exposes `globalThis.__w3sAkira` with an O(1) in-memory cache and React `useSyncExternalStore`
-     * subscription hooks (`sub`/`snap`), followed by any registered pre-React bootstrap snippets.
+     * Exposes `globalThis.__w3sAkira` with an O(1) in-memory cache (`g` for booleans, `v` for string
+     * sub-options) and React `useSyncExternalStore` subscription hooks (`sub`/`snap`), followed by any
+     * registered pre-React bootstrap snippets.
      */
     fun bootstrapScript(
         startEnabled: Boolean = true,
@@ -66,6 +86,7 @@ internal object AkiraRuntime {
             "try{globalThis.addEventListener?.(\"storage\",e=>{e?.key===k&&(c=null,N())})}catch{}" +
             "return{" +
             "g:(p,f=!0)=>{let o=R();return!1===(void 0===o.__enabled?d:o.__enabled)?!1:\"boolean\"==typeof o[p]?o[p]:f}," +
+            "v:(p,f)=>{let o=R();return\"string\"==typeof o[p]?o[p]:f}," +
             "s:S,r:()=>S({}),snap:R,sub:f=>(l.add(f),()=>l.delete(f)),def:()=>d" +
             "}" +
             "})());"
@@ -81,10 +102,18 @@ internal object AkiraRuntime {
     }
 
     /**
-     * Compact O(1) call-site expression with safe fallback if evaluated before bootstrap.
+     * Compact O(1) boolean call-site expression with safe fallback if evaluated before bootstrap.
      */
     fun enabledExpr(key: String, defaultEnabled: Boolean = true): String {
         val defJs = if (defaultEnabled) "!0" else "!1"
         return "(globalThis.$HELPER_GLOBAL?.g(\"${jsEscape(key)}\",$defJs)??$defJs)"
+    }
+
+    /**
+     * Compact O(1) string sub-option expression with safe fallback if evaluated before bootstrap.
+     */
+    fun stringExpr(key: String, defaultValue: String): String {
+        val escapedDef = jsEscape(defaultValue)
+        return "(globalThis.$HELPER_GLOBAL?.v(\"${jsEscape(key)}\",\"$escapedDef\")??\"$escapedDef\")"
     }
 }

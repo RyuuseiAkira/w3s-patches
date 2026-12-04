@@ -88,6 +88,6 @@ val unlockAdventCalendarPatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(UNLOCK_ADVENT_CALENDAR_TOGGLE)
-        JsChunkWorkspace.registerRules(unlockAdventCalendarRules())
+        JsChunkWorkspace.registerRules("Unlock Lynx Advent calendar", unlockAdventCalendarRules())
     }
 }

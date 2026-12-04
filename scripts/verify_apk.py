@@ -86,6 +86,7 @@ def akira_bootstrap_script(start_enabled: bool = True, snippets: list[str] | Non
         'try{globalThis.addEventListener?.("storage",e=>{e?.key===k&&(c=null,N())})}catch{}'
         'return{'
         'g:(p,f=!0)=>{let o=R();return!1===(void 0===o.__enabled?d:o.__enabled)?!1:"boolean"==typeof o[p]?o[p]:f},'
+        'v:(p,f)=>{let o=R();return"string"==typeof o[p]?o[p]:f},'
         's:S,r:()=>S({}),snap:R,sub:f=>(l.add(f),()=>l.delete(f)),def:()=>d'
         '}'
         '})());'
@@ -133,27 +134,69 @@ def load_kotlin_regexes(rel_path: str, shared_ident: str) -> dict[str, re.Patter
     return out
 
 
+def extract_balanced_calls(src: str, marker: str) -> list[str]:
+    results: list[str] = []
+    pos = 0
+    while True:
+        idx = src.find(marker, pos)
+        if idx == -1:
+            break
+        start = idx + len(marker)
+        depth = 1
+        i = start
+        in_str = False
+        esc = False
+        while i < len(src) and depth > 0:
+            ch = src[i]
+            if in_str:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == '"':
+                    in_str = False
+            else:
+                if ch == '"':
+                    in_str = True
+                elif ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+            i += 1
+        if depth == 0:
+            results.append(src[start : i - 1])
+        pos = i
+    return results
+
+
 def load_bootstrap_snippets() -> list[str]:
+    runtime_src = (KOTLIN_SRC / "shared/AkiraRuntime.kt").read_text(encoding="utf-8")
+    all_consts = dict(re.findall(r'const val ((?:KEY|SUBKEY)_\w+)\s*=\s*"([^"]+)"', runtime_src))
     q3 = '"""'
     snippets: list[str] = []
     for patch_file in sorted(KOTLIN_SRC.rglob("*Patch.kt")):
         src = patch_file.read_text(encoding="utf-8")
         for m in re.finditer(rf"internal const val \w+_BOOTSTRAP_SNIPPET\s*=\s*{q3}([\s\S]*?){q3}", src):
             snippets.append(m.group(1).replace("${'$'}", "$"))
+        for m in re.finditer(rf"fun \w+BootstrapSnippet\([^)]*\):\s*String\s*\{{[\s\S]*?return {q3}([\s\S]*?){q3}", src):
+            body = m.group(1).replace("${'$'}", "$").replace("$safeScale", "5")
+            for cname, cval in all_consts.items():
+                body = body.replace(f"${{AkiraRuntime.{cname}}}", cval)
+            snippets.append(body)
     return snippets
 
 
 def load_akira_toggle_specs() -> tuple[list[dict[str, object]], dict[str, str]]:
     runtime_src = (KOTLIN_SRC / "shared/AkiraRuntime.kt").read_text(encoding="utf-8")
     key_consts = dict(re.findall(r'const val (KEY_\w+)\s*=\s*"([^"]+)"', runtime_src))
+    subkey_consts = dict(re.findall(r'const val (SUBKEY_\w+)\s*=\s*"([^"]+)"', runtime_src))
     const_src = CONSTANTS_KT.read_text(encoding="utf-8")
     cat_consts = dict(re.findall(r'const val (CATEGORY_\w+)\s*=\s*"([^"]+)"', const_src))
 
     specs: list[dict[str, object]] = []
     for patch_file in sorted(KOTLIN_SRC.rglob("*Patch.kt")):
         src = patch_file.read_text(encoding="utf-8")
-        for m in re.finditer(r"AkiraToggleSpec\(([\s\S]*?)\r?\n\)", src):
-            body = m.group(1)
+        for body in extract_balanced_calls(src, "AkiraToggleSpec("):
             key_m = re.search(r"key\s*=\s*AkiraRuntime\.(KEY_\w+)", body)
             title_m = re.search(r'title\s*=\s*"((?:\\.|[^"\\])*)"', body)
             desc_m = re.search(r'description\s*=\s*"((?:\\.|[^"\\])*)"', body)
@@ -162,6 +205,20 @@ def load_akira_toggle_specs() -> tuple[list[dict[str, object]], dict[str, str]]:
             rel_m = re.search(r"requiresReload\s*=\s*(true|false)", body)
             if not (key_m and title_m and desc_m and cat_m):
                 raise ValueError(f"Incomplete AkiraToggleSpec in {patch_file}")
+            subs: list[dict[str, object]] = []
+            for sub_body in extract_balanced_calls(body, "AkiraSubOptionSpec("):
+                sk_m = re.search(r"key\s*=\s*AkiraRuntime\.(SUBKEY_\w+)", sub_body)
+                st_m = re.search(r'title\s*=\s*"((?:\\.|[^"\\])*)"', sub_body)
+                if not (sk_m and st_m):
+                    continue
+                choices = [
+                    {"l": cm.group(1), "v": cm.group(2)}
+                    for cm in re.finditer(r'AkiraChoiceSpec\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)', sub_body)
+                ]
+                if choices:
+                    subs.append({"key": subkey_consts[sk_m.group(1)], "title": st_m.group(1), "kind": "choice", "def": "5", "opts": choices})
+                else:
+                    subs.append({"key": subkey_consts[sk_m.group(1)], "title": st_m.group(1), "kind": "bool", "def": True})
             specs.append(
                 {
                     "key": key_consts[key_m.group(1)],
@@ -170,6 +227,7 @@ def load_akira_toggle_specs() -> tuple[list[dict[str, object]], dict[str, str]]:
                     "category": cat_consts[cat_m.group(1)],
                     "defaultEnabled": (def_m.group(1) == "true") if def_m else True,
                     "requiresReload": (rel_m.group(1) == "true") if rel_m else False,
+                    "subs": subs,
                 }
             )
     return specs, key_consts
@@ -375,6 +433,7 @@ def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str], snippets: li
             f"vm.runInNewContext({boot_on!r}, b1);"
             f"assert.strictEqual(vm.runInNewContext({call_expr!r}, b1), true);"
             "assert.strictEqual(b1.__w3sAkira.g('fastStartup', false), false);"
+            "assert.strictEqual(b1.__w3sAkira.v('enablePinchZoom.maxScale', '5'), '5');"
             "assert.strictEqual(reads, 1, 'Expected single cached localStorage read');"
             "assert.strictEqual(classes.has('akira-amoled'), true);"
             "assert.strictEqual(meta.content.includes('maximum-scale=5'), true);"
@@ -382,11 +441,14 @@ def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str], snippets: li
             "assert.strictEqual(b1.__w3sAkira.snap(), s1, 'snap() must be referentially stable');"
             "let notified = 0;"
             "const unsub = b1.__w3sAkira.sub(() => notified++);"
-            "b1.__w3sAkira.s({ unlimitedEnergy: false, unlockCurriculum: true, amoledDarkTheme: false, enablePinchZoom: false });"
+            "b1.__w3sAkira.s({ unlimitedEnergy: false, unlockCurriculum: true, amoledDarkTheme: false, 'enablePinchZoom.maxScale': '10' });"
             "assert.strictEqual(notified, 1);"
             "assert.strictEqual(classes.has('akira-amoled'), false);"
+            "assert.strictEqual(meta.content.includes('maximum-scale=10'), true);"
+            "b1.__w3sAkira.s({ enablePinchZoom: false });"
             "assert.strictEqual(meta.content.includes('user-scalable=no'), true);"
             "assert.notStrictEqual(b1.__w3sAkira.snap(), s1);"
+            "b1.__w3sAkira.s({ unlimitedEnergy: false, unlockCurriculum: true });"
             "assert.strictEqual(b1.__w3sAkira.g('unlimitedEnergy', true), false);"
             "assert.strictEqual(b1.__w3sAkira.g('unlockCurriculum', true), true);"
             "b1.__w3sAkira.s({ __enabled: false, unlimitedEnergy: true, amoledDarkTheme: true });"
@@ -494,11 +556,20 @@ def build_grouped_sections_js(specs: list[dict[str, object]]) -> str:
     for cat, items in grouped.items():
         if not items:
             continue
-        items_js = "[" + ",".join(
-            f'{{key:"{s["key"]}",title:"{s["title"]}",desc:"{s["desc"]}",def:{"!0" if s["defaultEnabled"] else "!1"},reload:{"!0" if s["requiresReload"] else "!1"}}}'
-            for s in items
-        ) + "]"
-        sections.append(f'{{cat:"{cat}",items:{items_js}}}')
+        rendered_items = []
+        for s in items:
+            subs_list = []
+            for sub in s.get("subs", []):
+                if sub["kind"] == "bool":
+                    subs_list.append(f'{{key:"{sub["key"]}",title:"{sub["title"]}",kind:"bool",def:{"!0" if sub["def"] else "!1"}}}')
+                else:
+                    opts = "[" + ",".join(f'{{l:"{o["l"]}",v:"{o["v"]}"}}' for o in sub["opts"]) + "]"
+                    subs_list.append(f'{{key:"{sub["key"]}",title:"{sub["title"]}",kind:"choice",def:"{sub["def"]}",opts:{opts}}}')
+            subs_js = "[" + ",".join(subs_list) + "]"
+            rendered_items.append(
+                f'{{key:"{s["key"]}",title:"{s["title"]}",desc:"{s["desc"]}",def:{"!0" if s["defaultEnabled"] else "!1"},reload:{"!0" if s["requiresReload"] else "!1"},subs:{subs_js}}}'
+            )
+        sections.append(f'{{cat:"{cat}",items:[{",".join(rendered_items)}]}}')
     return "[" + ",".join(sections) + "]"
 
 
@@ -874,10 +945,16 @@ def verify(target_path: Path) -> int:
             # CustomizeNavigationBarPatch
             rx_cn = rx_by_patch["CustomizeNavigationBarPatch.kt"]
             en_cn = akira_enabled_expr("focusNavigation")
+            hc_cn = f"({en_cn}&&{akira_enabled_expr('focusNav.clash')})"
+            hl_cn = f"({en_cn}&&{akira_enabled_expr('focusNav.league')})"
+            hcert_cn = f"({en_cn}&&{akira_enabled_expr('focusNav.certs')})"
             if "Home / Learning path" in content and "Code Clash" in content and "Leaderboard" in content:
                 m_nb = rx_cn["BOTTOM_TAB_BAR_REGEX"].search(content)
                 if m_nb:
-                    rep_nb = f"{m_nb.group(1)}({en_cn}?null:({m_nb.group(2)})){m_nb.group(6)}{m_nb.group(8)}||{en_cn}?null:{m_nb.group(9)}"
+                    rep_nb = (
+                        f"{m_nb.group(1)}({hc_cn}?null:({m_nb.group(2)})){m_nb.group(6)}"
+                        f"{m_nb.group(8)}?null:({hl_cn}?({hc_cn}?null:({m_nb.group(3)}?{m_nb.group(5)}:null)):{m_nb.group(9)})"
+                    )
                     content = replace_match(content, m_nb, rep_nb)
                     hits["CustomizeNavigationBarPatch.kt.BOTTOM_TAB_BAR_REGEX"].append(name)
                     changed = True
@@ -885,11 +962,11 @@ def verify(target_path: Path) -> int:
                 m_sn = rx_cn["SIDE_NAV_REGEX"].search(content)
                 if m_sn:
                     rep_sn = (
-                        f"{m_sn.group(1)}({en_cn}?null:({m_sn.group(2)})),"
-                        f"({en_cn}?null:({m_sn.group(3)})),"
-                        f"({en_cn}?null:{m_sn.group(4)})"
+                        f"{m_sn.group(1)}({hc_cn}?null:({m_sn.group(2)})),"
+                        f"({hl_cn}?null:({m_sn.group(3)})),"
+                        f"({hc_cn}?null:{m_sn.group(4)})"
                         f"{m_sn.group(5)}"
-                        f"({en_cn}?null:{m_sn.group(6)})"
+                        f"({hcert_cn}?null:{m_sn.group(6)})"
                     )
                     content = replace_match(content, m_sn, rep_sn)
                     hits["CustomizeNavigationBarPatch.kt.SIDE_NAV_REGEX"].append(name)
@@ -960,13 +1037,20 @@ def verify(target_path: Path) -> int:
                 react_mod, haptics_mod = m_hd.group(3), m_hd.group(4)
                 state_code = (
                     f"let __akiraEmpty={{}},"
-                    f"__akiraRt=globalThis.__w3sAkira||{{g:(k,f)=>f,s:()=>{{}},r:()=>{{}},snap:()=>__akiraEmpty,sub:()=>()=>{{}},def:()=>!0}},"
+                    f"__akiraRt=globalThis.__w3sAkira||{{g:(k,f)=>f,v:(k,f)=>f,s:()=>{{}},r:()=>{{}},snap:()=>__akiraEmpty,sub:()=>()=>{{}},def:()=>!0}},"
                     f"[__akiraOpen,__setAkiraOpen]=(0,{react_mod}.useState)(!1),"
                     f"[__akiraDirty,__setAkiraDirty]=(0,{react_mod}.useState)(!1),"
+                    f'[__akiraMsg,__setAkiraMsg]=(0,{react_mod}.useState)(""),'
+                    f"[__akiraImp,__setAkiraImp]=(0,{react_mod}.useState)(!1),"
+                    f'[__akiraTxt,__setAkiraTxt]=(0,{react_mod}.useState)(""),'
                     f"__akiraCfg=(0,{react_mod}.useSyncExternalStore)(__akiraRt.sub,__akiraRt.snap,__akiraRt.snap),"
                     f'__akiraMaster="boolean"==typeof __akiraCfg.__enabled?__akiraCfg.__enabled:__akiraRt.def(),'
                     f"__akiraSave=__next=>{{__akiraRt.s(__next),__setAkiraDirty(!0);try{{(0,{haptics_mod}.getHapticsEnabled)()&&(0,{haptics_mod}.selectionHaptic)()}}catch{{}}}},"
-                    f"__akiraReset=()=>{{Object.keys(__akiraCfg).length>0&&__akiraSave({{}})}};"
+                    f'__akiraReset=()=>{{Object.keys(__akiraCfg).length>0&&(__akiraSave({{}}),__setAkiraMsg("Reset to build defaults."))}},'
+                    f'__akiraCopy=(__t,__okMsg)=>{{let __fb=()=>{{try{{let __ta=document.createElement("textarea");__ta.value=__t,__ta.style.cssText="position:fixed;left:-9999px;opacity:0",document.body.appendChild(__ta),__ta.select(),document.execCommand("copy"),__ta.remove(),__setAkiraMsg(__okMsg)}}catch{{__setAkiraMsg("Clipboard unavailable.")}}}};navigator.clipboard?.writeText?navigator.clipboard.writeText(__t).then(()=>__setAkiraMsg(__okMsg),__fb):__fb()}},'
+                    f'__akiraExport=()=>__akiraCopy(JSON.stringify(__akiraCfg,null,2),"Copied settings JSON to clipboard."),'
+                    f'__akiraDebug=()=>__akiraCopy(JSON.stringify({{bundle:"w3s-patches",toggles:{len(toggle_specs)},master:__akiraMaster,overrides:__akiraCfg,path:globalThis.location?.pathname||"",ua:globalThis.navigator?.userAgent||""}},null,2),"Copied debug info to clipboard."),'
+                    f'__akiraDoImp=()=>{{try{{let __raw=JSON.parse(__akiraTxt);if(!__raw||"object"!=typeof __raw||Array.isArray(__raw))throw 0;let __out={{}};for(let __k of Object.keys(__raw)){{if("__proto__"===__k||"constructor"===__k||"prototype"===__k)continue;let __v=__raw[__k];if("boolean"==typeof __v||"string"==typeof __v&&__v.length<=64)__out[__k]=__v}}__akiraSave(__out),__setAkiraImp(!1),__setAkiraTxt(""),__setAkiraMsg("Imported "+Object.keys(__out).length+" setting(s). Tap Apply & reload.")}}catch{{__setAkiraMsg("Invalid settings JSON.")}}}};'
                 )
                 content = replace_match(content, m_hd, f"{m_hd.group(1)}{state_code}{m_hd.group(2)}")
 
@@ -994,16 +1078,33 @@ def verify(target_path: Path) -> int:
                 sw_fn, modal_mod = m_sw.group(1), m_fm.group(1)
                 helper_cls = "max-w-[275px] font-mono text-sm font-normal leading-[19.6px] text-[color:var(--profile-settings-helper-text)]"
                 sections_js = build_grouped_sections_js(toggle_specs)
+                sub_render = (
+                    f'__p.subs.length>0&&__akiraMaster&&__pOn&&(0,{jsx_mod}.jsx)("div",{{className:"ml-1 mt-1 flex flex-col gap-3 border-l-2 border-[color:var(--profile-settings-option-border)] pl-3.5",children:__p.subs.map(__s=>'
+                    f'"bool"===__s.kind?(0,{jsx_mod}.jsxs)("div",{{className:"flex w-full items-center justify-between gap-3",children:['
+                    f'(0,{jsx_mod}.jsx)("span",{{className:"font-mono text-xs text-[color:var(--base-text-primary)]",children:__s.title}}),'
+                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:"boolean"==typeof __akiraCfg[__s.key]?__akiraCfg[__s.key]:__s.def,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,[__s.key]:__v}}),ariaLabel:__s.title}})]}},__s.key):'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"flex w-full flex-col gap-2",children:['
+                    f'(0,{jsx_mod}.jsx)("span",{{className:"font-mono text-xs text-[color:var(--profile-settings-helper-text)]",children:__s.title}}),'
+                    f'(0,{jsx_mod}.jsx)("div",{{className:"flex flex-wrap gap-2",children:__s.opts.map(__o=>{{let __cur="string"==typeof __akiraCfg[__s.key]?__akiraCfg[__s.key]:__s.def,__act=__cur===__o.v;return(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__akiraSave({{...__akiraCfg,[__s.key]:__o.v}}),className:"h-8 border-2 border-[color:var(--profile-settings-option-border)] px-2.5 font-pixel text-[10px] uppercase leading-none "+(__act?"bg-[color:var(--base-text-primary)] text-[color:var(--base-bg-card)]":"bg-[color:var(--base-bg-card)] text-[color:var(--base-text-primary)]"),children:__o.l}},__o.v)}})}})]}},__s.key))}})'
+                )
                 items_render = (
                     f'(0,{jsx_mod}.jsx)("div",{{className:"w-full flex flex-col gap-6",children:{sections_js}.map(__sec=>'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-4",children:['
                     f'(0,{jsx_mod}.jsx)("p",{{className:"font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--profile-settings-helper-text)]",children:__sec.cat}}),'
-                    f'(0,{jsx_mod}.jsx)("div",{{className:"w-full flex flex-col gap-5",children:__sec.items.map(__p=>'
+                    f'(0,{jsx_mod}.jsx)("div",{{className:"w-full flex flex-col gap-5",children:__sec.items.map(__p=>{{let __pOn="boolean"==typeof __akiraCfg[__p.key]?__akiraCfg[__p.key]:__p.def;return'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-2",children:['
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex items-start justify-between gap-4",children:['
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"flex-1 flex flex-col gap-2",children:['
                     f'(0,{jsx_mod}.jsxs)("span",{{className:{title_cls},children:[__p.title,__p.reload&&(0,{jsx_mod}.jsx)("span",{{className:"ml-1.5 font-mono text-xs font-normal text-[color:var(--profile-settings-helper-text)]",children:"(reload)"}})]}}),'
                     f'(0,{jsx_mod}.jsx)("p",{{className:"{helper_cls}",children:__p.desc}})]}}),'
-                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:"boolean"==typeof __akiraCfg[__p.key]?__akiraCfg[__p.key]:__p.def,disabled:!__akiraMaster,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,[__p.key]:__v}}),ariaLabel:__p.title}})]}},__p.key))}})]}},__sec.cat))}})'
+                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:__pOn,disabled:!__akiraMaster,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,[__p.key]:__v}}),ariaLabel:__p.title}})]}}),{sub_render}]}},__p.key)}})}})]}},__sec.cat))}})'
+                )
+                import_panel = (
+                    f'__akiraImp&&(0,{jsx_mod}.jsxs)("div",{{className:"flex w-full flex-col gap-2 border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] p-3",children:['
+                    f'(0,{jsx_mod}.jsx)("textarea",{{value:__akiraTxt,onChange:__e=>__setAkiraTxt(__e.target.value),rows:4,placeholder:"Paste exported JSON settings here...",className:"w-full resize-none border border-[color:var(--profile-settings-option-border)] bg-transparent p-2 font-mono text-xs text-[color:var(--base-text-primary)] focus:outline-none"}}),'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"grid w-full grid-cols-2 gap-2",children:['
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__setAkiraImp(!1),className:"h-9 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Cancel"}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraDoImp,className:"h-9 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-bg-card)]",children:"Apply JSON"}})]}})]}})'
                 )
                 modal_js = (
                     f',__akiraOpen&&(0,{jsx_mod}.jsx)({modal_mod}.FullPageModal,{{title:"Akira patches",onClose:()=>__setAkiraOpen(!1),'
@@ -1018,10 +1119,16 @@ def verify(target_path: Path) -> int:
                     f'{items_render},'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-3 pt-2",children:['
                     f'__akiraDirty&&(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs font-medium leading-5 text-[color:var(--base-text-primary)]",children:"Changes saved. Tap Apply & reload so cached screens update."}}),'
+                    f'__akiraMsg&&(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs leading-5 text-[color:var(--base-text-primary)]",children:__akiraMsg}}),'
                     f'(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"APK-level patches (telemetry, MicroG-RE, Pairip) are applied at build time. Settings persist across sign-out."}}),'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"grid w-full grid-cols-2 gap-3",children:['
                     f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraReset,className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-text-primary)]",children:"Reset defaults"}}),'
-                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>window.location.reload(),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-bg-card)]",children:"Apply & reload"}})]}})]}})]}})}})}})}})'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>window.location.reload(),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-bg-card)]",children:"Apply & reload"}})]}}),'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"grid w-full grid-cols-3 gap-2",children:['
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraExport,className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Export"}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__setAkiraImp(__v=>!__v),className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Import"}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraDebug,className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Debug info"}})]}}),'
+                    f'{import_panel}]}})]}})}})}})}})'
                 )
                 content = replace_match(content, m_ft, f"{m_ft.group(1)}{modal_js}")
                 patched_chunks[settings_name] = content

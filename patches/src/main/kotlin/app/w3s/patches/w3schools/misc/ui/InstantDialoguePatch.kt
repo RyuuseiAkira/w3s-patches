@@ -54,6 +54,6 @@ val instantDialoguePatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(INSTANT_DIALOGUE_TOGGLE)
-        JsChunkWorkspace.registerRules(instantDialogueRules())
+        JsChunkWorkspace.registerRules("Instant dialogue", instantDialogueRules())
     }
 }

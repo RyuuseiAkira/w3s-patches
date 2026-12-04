@@ -20,6 +20,7 @@ internal data class ChunkRule(
     val minHits: Int = 1,
     val maxHits: Int = Int.MAX_VALUE,
     val mode: MatchMode = MatchMode.FIRST,
+    val ownerPatch: String? = null,
     val transform: (MatchResult) -> String,
 )
 
@@ -31,6 +32,11 @@ internal fun interface ChunkPostProcessor {
         hitsByRule: MutableMap<String, MutableList<String>>,
     )
 }
+
+internal data class TaggedPostProcessor(
+    val ownerPatch: String,
+    val processor: ChunkPostProcessor,
+)
 
 internal data class ChunkTransformReport(
     val modifiedChunks: Map<String, String>,
@@ -53,6 +59,9 @@ internal object JsChunkEngine {
         return base.startsWith("turbopack-") && base.endsWith(".js")
     }
 
+    private fun ownerPrefix(ownerPatch: String?): String =
+        ownerPatch?.takeIf { it.isNotBlank() }?.let { "Patch '$it': " } ?: ""
+
     fun preservedStorageKeyRules(keys: Set<String>): List<ChunkRule> {
         if (keys.isEmpty()) return emptyList()
         val ordered = keys.toList()
@@ -62,6 +71,7 @@ internal object JsChunkEngine {
                 id = "JsChunkWorkspace.logoutPreserveArray",
                 prefilter = { it.contains("HAPTICS_ENABLED_PREFIX") && it.contains("localStorage.clear") },
                 regex = LOGOUT_PRESERVE_ARRAY_REGEX,
+                ownerPatch = "Akira runtime",
                 transform = { match ->
                     "${match.groupValues[1]},$arrayLiterals${match.groupValues[2]}"
                 },
@@ -70,6 +80,7 @@ internal object JsChunkEngine {
                 id = "JsChunkWorkspace.signInLogoutFilter",
                 prefilter = { it.contains("HAPTICS_ENABLED_PREFIX") && it.contains("localStorage.clear") },
                 regex = SIGNIN_LOGOUT_FILTER_REGEX,
+                ownerPatch = "Akira runtime",
                 transform = { match ->
                     val keyVar = match.groupValues[2]
                     val extraChecks = ordered.joinToString("||") { "$keyVar===\"${AkiraRuntime.jsEscape(it)}\"" }
@@ -84,7 +95,7 @@ internal object JsChunkEngine {
         rules: List<ChunkRule>,
         registeredToggles: List<AkiraToggleSpec> = emptyList(),
         runtimeBootstrap: String? = null,
-        postProcessors: List<ChunkPostProcessor> = emptyList(),
+        postProcessors: List<TaggedPostProcessor> = emptyList(),
     ): ChunkTransformReport {
         val working = LinkedHashMap<String, String>(chunks.size)
         working.putAll(chunks)
@@ -93,7 +104,9 @@ internal object JsChunkEngine {
         val prefilterHitsByRule = LinkedHashMap<String, MutableList<String>>(rules.size)
         for (rule in rules) {
             if (hitsByRule.put(rule.id, mutableListOf()) != null) {
-                throw PatchException("Duplicate JS rule ID '${rule.id}' registered.")
+                throw PatchException(
+                    "${ownerPrefix(rule.ownerPatch)}Duplicate JS rule ID '${rule.id}' registered.",
+                )
             }
             prefilterHitsByRule[rule.id] = mutableListOf()
         }
@@ -128,7 +141,8 @@ internal object JsChunkEngine {
                 when (rule.mode) {
                     MatchMode.FIRST -> {
                         val match = rule.regex.find(content) ?: continue
-                        content = content.replaceRange(match.range, rule.transform(match))
+                        val replacement = invokeRuleTransform(rule, match, shortName)
+                        content = content.replaceRange(match.range, replacement)
                         hitsByRule.getValue(rule.id).add(shortName)
                         changed = true
                     }
@@ -139,7 +153,7 @@ internal object JsChunkEngine {
                         var cursor = 0
                         for (match in matches) {
                             sb.append(content, cursor, match.range.first)
-                            sb.append(rule.transform(match))
+                            sb.append(invokeRuleTransform(rule, match, shortName))
                             cursor = match.range.last + 1
                             hitsByRule.getValue(rule.id).add(shortName)
                         }
@@ -166,14 +180,28 @@ internal object JsChunkEngine {
                     "prefilter matched $candidates but regex did not"
                 }
                 throw PatchException(
-                    "JS rule '${rule.id}' matched $count time(s) in $CHUNKS_PREFIX " +
+                    "${ownerPrefix(rule.ownerPatch)}JS rule '${rule.id}' matched $count time(s) in $CHUNKS_PREFIX " +
                         "(expected ${rule.minHits}..${rule.maxHits}; $hint).",
                 )
             }
         }
 
-        for (processor in postProcessors) {
-            processor.process(working, modifiedKeys, registeredToggles, hitsByRule)
+        for (tagged in postProcessors) {
+            val prefix = ownerPrefix(tagged.ownerPatch)
+            try {
+                tagged.processor.process(working, modifiedKeys, registeredToggles, hitsByRule)
+            } catch (ex: PatchException) {
+                val msg = ex.message ?: "Post-processor failed."
+                if (prefix.isNotEmpty() && !msg.startsWith(prefix)) {
+                    throw PatchException("$prefix$msg", ex)
+                }
+                throw ex
+            } catch (ex: RuntimeException) {
+                throw PatchException(
+                    "${prefix}Post-processor failed: ${ex.message ?: ex::class.java.simpleName}",
+                    ex,
+                )
+            }
         }
 
         val modified = LinkedHashMap<String, String>(modifiedKeys.size)
@@ -189,6 +217,24 @@ internal object JsChunkEngine {
             hitsByRule = hitsByRule.mapValues { it.value.toList() },
         )
     }
+
+    private fun invokeRuleTransform(rule: ChunkRule, match: MatchResult, shortName: String): String {
+        val prefix = ownerPrefix(rule.ownerPatch)
+        return try {
+            rule.transform(match)
+        } catch (ex: PatchException) {
+            val msg = ex.message ?: "JS rule '${rule.id}' failed on $shortName."
+            if (prefix.isNotEmpty() && !msg.startsWith(prefix)) {
+                throw PatchException("$prefix$msg", ex)
+            }
+            throw ex
+        } catch (ex: RuntimeException) {
+            throw PatchException(
+                "${prefix}JS rule '${rule.id}' failed on $shortName: ${ex.message ?: ex::class.java.simpleName}",
+                ex,
+            )
+        }
+    }
 }
 
 /**
@@ -200,7 +246,7 @@ internal object JsChunkWorkspace {
     private class Session {
         val rules = mutableListOf<ChunkRule>()
         val toggles = LinkedHashMap<String, AkiraToggleSpec>()
-        val postProcessors = mutableListOf<ChunkPostProcessor>()
+        val postProcessors = mutableListOf<TaggedPostProcessor>()
         val bootstrapSnippets = LinkedHashMap<String, String>()
         val preservedStorageKeys = LinkedHashSet<String>()
         var needsRuntimeBootstrap = false
@@ -225,8 +271,14 @@ internal object JsChunkWorkspace {
         session = null
     }
 
-    fun registerRules(chunkRules: Iterable<ChunkRule>) = synchronized(lock) {
-        currentLocked().rules.addAll(chunkRules)
+    fun registerRules(ownerPatch: String, chunkRules: Iterable<ChunkRule>) = synchronized(lock) {
+        if (ownerPatch.isBlank()) {
+            throw PatchException("ownerPatch must not be blank when registering JS chunk rules.")
+        }
+        val active = currentLocked()
+        for (rule in chunkRules) {
+            active.rules.add(if (rule.ownerPatch.isNullOrBlank()) rule.copy(ownerPatch = ownerPatch) else rule)
+        }
     }
 
     fun registerToggle(spec: AkiraToggleSpec) = synchronized(lock) {
@@ -257,8 +309,11 @@ internal object JsChunkWorkspace {
         currentLocked().preservedStorageKeys.add(key)
     }
 
-    fun registerPostProcessor(processor: ChunkPostProcessor) = synchronized(lock) {
-        currentLocked().postProcessors.add(processor)
+    fun registerPostProcessor(ownerPatch: String, processor: ChunkPostProcessor) = synchronized(lock) {
+        if (ownerPatch.isBlank()) {
+            throw PatchException("ownerPatch must not be blank when registering a JS post-processor.")
+        }
+        currentLocked().postProcessors.add(TaggedPostProcessor(ownerPatch, processor))
     }
 
     fun snapshotRules(): List<ChunkRule> = synchronized(lock) {
@@ -270,7 +325,7 @@ internal object JsChunkWorkspace {
         currentLocked().toggles.values.toList()
     }
 
-    fun snapshotPostProcessors(): List<ChunkPostProcessor> = synchronized(lock) {
+    fun snapshotPostProcessors(): List<TaggedPostProcessor> = synchronized(lock) {
         currentLocked().postProcessors.toList()
     }
 

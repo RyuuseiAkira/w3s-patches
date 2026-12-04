@@ -229,6 +229,6 @@ val amoledDarkThemePatch = patch(
 
         JsChunkWorkspace.registerToggle(AMOLED_DARK_THEME_TOGGLE)
         JsChunkWorkspace.registerBootstrapSnippet("amoledDarkTheme", AMOLED_BOOTSTRAP_SNIPPET)
-        JsChunkWorkspace.registerRules(amoledStatusBarRules())
+        JsChunkWorkspace.registerRules("AMOLED dark theme", amoledStatusBarRules())
     }
 }

@@ -71,6 +71,6 @@ val fastStartupPatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(FAST_STARTUP_TOGGLE)
-        JsChunkWorkspace.registerRules(fastStartupRules())
+        JsChunkWorkspace.registerRules("Fast startup", fastStartupRules())
     }
 }

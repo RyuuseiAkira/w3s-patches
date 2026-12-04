@@ -95,6 +95,6 @@ val hideUpgradePromptsPatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(HIDE_UPGRADE_PROMPTS_TOGGLE)
-        JsChunkWorkspace.registerRules(hideUpgradePromptsRules())
+        JsChunkWorkspace.registerRules("Hide upgrade prompts", hideUpgradePromptsRules())
     }
 }

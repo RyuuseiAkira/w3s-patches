@@ -127,6 +127,6 @@ val quizStudyHelperPatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(QUIZ_STUDY_HELPER_TOGGLE)
-        JsChunkWorkspace.registerRules(quizStudyHelperRules())
+        JsChunkWorkspace.registerRules("Quiz study helper", quizStudyHelperRules())
     }
 }

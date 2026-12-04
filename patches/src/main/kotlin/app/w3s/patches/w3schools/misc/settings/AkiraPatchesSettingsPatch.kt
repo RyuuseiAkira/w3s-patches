@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.stringOption
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
 import app.w3s.patches.w3schools.shared.AkiraRuntime
+import app.w3s.patches.w3schools.shared.AkiraSubOptionSpec
 import app.w3s.patches.w3schools.shared.AkiraToggleSpec
 import app.w3s.patches.w3schools.shared.ChunkPostProcessor
 import app.w3s.patches.w3schools.shared.Constants.CATEGORY_INTERFACE
@@ -17,6 +18,7 @@ import app.w3s.patches.w3schools.shared.Constants.IDENT
 import app.w3s.patches.w3schools.shared.JsChunkWorkspace
 import app.w3s.patches.w3schools.shared.jsChunkWorkspacePatch
 
+private const val PATCH_NAME = "Akira patches menu"
 private const val MAX_MENU_TITLE_LENGTH = 32
 
 private val SWITCH_FN_REGEX = Regex(
@@ -39,6 +41,24 @@ private val VERSION_FOOTER_REGEX = Regex(
     """(\(0,$IDENT\.jsx\)\("div",\{className:"w-full pt-2",children:\(0,$IDENT\.jsx\)\($IDENT,\{className:"text-center text-\[color:var\(--profile-settings-helper-text\)\]"\}\)\}\))""",
 )
 
+private fun buildSubOptionsJs(subOptions: List<AkiraSubOptionSpec>): String {
+    if (subOptions.isEmpty()) return "[]"
+    return subOptions.joinToString(prefix = "[", postfix = "]") { sub ->
+        val escapedKey = AkiraRuntime.jsEscape(sub.key)
+        val escapedTitle = AkiraRuntime.jsEscape(sub.title)
+        if (sub.choices.isEmpty()) {
+            val defJs = if (sub.defaultBoolean != false) "!0" else "!1"
+            """{key:"$escapedKey",title:"$escapedTitle",kind:"bool",def:$defJs}"""
+        } else {
+            val defVal = AkiraRuntime.jsEscape(sub.defaultValue ?: sub.choices.first().value)
+            val optsJs = sub.choices.joinToString(prefix = "[", postfix = "]") { choice ->
+                """{l:"${AkiraRuntime.jsEscape(choice.label)}",v:"${AkiraRuntime.jsEscape(choice.value)}"}"""
+            }
+            """{key:"$escapedKey",title:"$escapedTitle",kind:"choice",def:"$defVal",opts:$optsJs}"""
+        }
+    }
+}
+
 private fun buildGroupedSectionsJs(specs: List<AkiraToggleSpec>): String {
     val grouped = LinkedHashMap<String, MutableList<AkiraToggleSpec>>()
     for (category in CATEGORY_ORDER) {
@@ -54,7 +74,8 @@ private fun buildGroupedSectionsJs(specs: List<AkiraToggleSpec>): String {
             val itemsJs = items.joinToString(prefix = "[", postfix = "]") { spec ->
                 val defJs = if (spec.defaultEnabled) "!0" else "!1"
                 val reloadJs = if (spec.requiresReload) "!0" else "!1"
-                """{key:"${AkiraRuntime.jsEscape(spec.key)}",title:"${AkiraRuntime.jsEscape(spec.title)}",desc:"${AkiraRuntime.jsEscape(spec.description)}",def:$defJs,reload:$reloadJs}"""
+                val subsJs = buildSubOptionsJs(spec.subOptions)
+                """{key:"${AkiraRuntime.jsEscape(spec.key)}",title:"${AkiraRuntime.jsEscape(spec.title)}",desc:"${AkiraRuntime.jsEscape(spec.description)}",def:$defJs,reload:$reloadJs,subs:$subsJs}"""
             }
             """{cat:"${AkiraRuntime.jsEscape(cat)}",items:$itemsJs}"""
         }
@@ -89,13 +110,20 @@ internal fun akiraSettingsModalPostProcessor(
 
     val stateHookCode =
         """let __akiraEmpty={},""" +
-            """__akiraRt=globalThis.${AkiraRuntime.HELPER_GLOBAL}||{g:(k,f)=>f,s:()=>{},r:()=>{},snap:()=>__akiraEmpty,sub:()=>()=>{},def:()=>!0},""" +
+            """__akiraRt=globalThis.${AkiraRuntime.HELPER_GLOBAL}||{g:(k,f)=>f,v:(k,f)=>f,s:()=>{},r:()=>{},snap:()=>__akiraEmpty,sub:()=>()=>{},def:()=>!0},""" +
             """[__akiraOpen,__setAkiraOpen]=(0,$reactMod.useState)(!1),""" +
             """[__akiraDirty,__setAkiraDirty]=(0,$reactMod.useState)(!1),""" +
+            """[__akiraMsg,__setAkiraMsg]=(0,$reactMod.useState)(""),""" +
+            """[__akiraImp,__setAkiraImp]=(0,$reactMod.useState)(!1),""" +
+            """[__akiraTxt,__setAkiraTxt]=(0,$reactMod.useState)(""),""" +
             """__akiraCfg=(0,$reactMod.useSyncExternalStore)(__akiraRt.sub,__akiraRt.snap,__akiraRt.snap),""" +
             """__akiraMaster="boolean"==typeof __akiraCfg.__enabled?__akiraCfg.__enabled:__akiraRt.def(),""" +
             """__akiraSave=__next=>{__akiraRt.s(__next),__setAkiraDirty(!0);try{(0,$hapticsMod.getHapticsEnabled)()&&(0,$hapticsMod.selectionHaptic)()}catch{}},""" +
-            """__akiraReset=()=>{Object.keys(__akiraCfg).length>0&&__akiraSave({})};"""
+            """__akiraReset=()=>{Object.keys(__akiraCfg).length>0&&(__akiraSave({}),__setAkiraMsg("Reset to build defaults."))},""" +
+            """__akiraCopy=(__t,__okMsg)=>{let __fb=()=>{try{let __ta=document.createElement("textarea");__ta.value=__t,__ta.style.cssText="position:fixed;left:-9999px;opacity:0",document.body.appendChild(__ta),__ta.select(),document.execCommand("copy"),__ta.remove(),__setAkiraMsg(__okMsg)}catch{__setAkiraMsg("Clipboard unavailable.")}};navigator.clipboard?.writeText?navigator.clipboard.writeText(__t).then(()=>__setAkiraMsg(__okMsg),__fb):__fb()},""" +
+            """__akiraExport=()=>__akiraCopy(JSON.stringify(__akiraCfg,null,2),"Copied settings JSON to clipboard."),""" +
+            """__akiraDebug=()=>__akiraCopy(JSON.stringify({bundle:"w3s-patches",toggles:${registeredToggles.size},master:__akiraMaster,overrides:__akiraCfg,path:globalThis.location?.pathname||"",ua:globalThis.navigator?.userAgent||""},null,2),"Copied debug info to clipboard."),""" +
+            """__akiraDoImp=()=>{try{let __raw=JSON.parse(__akiraTxt);if(!__raw||"object"!=typeof __raw||Array.isArray(__raw))throw 0;let __out={};for(let __k of Object.keys(__raw)){if("__proto__"===__k||"constructor"===__k||"prototype"===__k)continue;let __v=__raw[__k];if("boolean"==typeof __v||"string"==typeof __v&&__v.length<=64)__out[__k]=__v}__akiraSave(__out),__setAkiraImp(!1),__setAkiraTxt(""),__setAkiraMsg("Imported "+Object.keys(__out).length+" setting(s). Tap Apply & reload.")}catch{__setAkiraMsg("Invalid settings JSON.")}};"""
 
     content = content.replaceRange(
         headerMatch.range,
@@ -123,14 +151,20 @@ internal fun akiraSettingsModalPostProcessor(
 
     val helperClass = "max-w-[275px] font-mono text-sm font-normal leading-[19.6px] text-[color:var(--profile-settings-helper-text)]"
     val sectionsJs = buildGroupedSectionsJs(registeredToggles)
+    val subRowRenderJs =
+        """__p.subs.length>0&&__akiraMaster&&__pOn&&(0,$jsxMod.jsx)("div",{className:"ml-1 mt-1 flex flex-col gap-3 border-l-2 border-[color:var(--profile-settings-option-border)] pl-3.5",children:__p.subs.map(__s=>"bool"===__s.kind?(0,$jsxMod.jsxs)("div",{className:"flex w-full items-center justify-between gap-3",children:[(0,$jsxMod.jsx)("span",{className:"font-mono text-xs text-[color:var(--base-text-primary)]",children:__s.title}),(0,$jsxMod.jsx)($switchFn,{checked:"boolean"==typeof __akiraCfg[__s.key]?__akiraCfg[__s.key]:__s.def,onCheckedChange:__v=>__akiraSave({...__akiraCfg,[__s.key]:__v}),ariaLabel:__s.title})]},__s.key):(0,$jsxMod.jsxs)("div",{className:"flex w-full flex-col gap-2",children:[(0,$jsxMod.jsx)("span",{className:"font-mono text-xs text-[color:var(--profile-settings-helper-text)]",children:__s.title}),(0,$jsxMod.jsx)("div",{className:"flex flex-wrap gap-2",children:__s.opts.map(__o=>{let __cur="string"==typeof __akiraCfg[__s.key]?__akiraCfg[__s.key]:__s.def,__act=__cur===__o.v;return(0,$jsxMod.jsx)("button",{type:"button",onClick:()=>__akiraSave({...__akiraCfg,[__s.key]:__o.v}),className:"h-8 border-2 border-[color:var(--profile-settings-option-border)] px-2.5 font-pixel text-[10px] uppercase leading-none "+(__act?"bg-[color:var(--base-text-primary)] text-[color:var(--base-bg-card)]":"bg-[color:var(--base-bg-card)] text-[color:var(--base-text-primary)]"),children:__o.l},__o.v)})})]},__s.key))})"""
+
     val itemsRenderJs = if (registeredToggles.isEmpty()) {
         """(0,$jsxMod.jsx)("p",{className:"$helperClass",children:"No runtime-toggleable JS patches are included in this APK build."})"""
     } else {
-        """(0,$jsxMod.jsx)("div",{className:"w-full flex flex-col gap-6",children:$sectionsJs.map(__sec=>(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-4",children:[(0,$jsxMod.jsx)("p",{className:"font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--profile-settings-helper-text)]",children:__sec.cat}),(0,$jsxMod.jsx)("div",{className:"w-full flex flex-col gap-5",children:__sec.items.map(__p=>(0,$jsxMod.jsxs)("div",{className:"w-full flex items-start justify-between gap-4",children:[(0,$jsxMod.jsxs)("div",{className:"flex-1 flex flex-col gap-2",children:[(0,$jsxMod.jsxs)("span",{className:$titleClass,children:[__p.title,__p.reload&&(0,$jsxMod.jsx)("span",{className:"ml-1.5 font-mono text-xs font-normal text-[color:var(--profile-settings-helper-text)]",children:"(reload)"})]}),(0,$jsxMod.jsx)("p",{className:"$helperClass",children:__p.desc})]}),(0,$jsxMod.jsx)($switchFn,{checked:"boolean"==typeof __akiraCfg[__p.key]?__akiraCfg[__p.key]:__p.def,disabled:!__akiraMaster,onCheckedChange:__v=>__akiraSave({...__akiraCfg,[__p.key]:__v}),ariaLabel:__p.title})]},__p.key))})]},__sec.cat))})"""
+        """(0,$jsxMod.jsx)("div",{className:"w-full flex flex-col gap-6",children:$sectionsJs.map(__sec=>(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-4",children:[(0,$jsxMod.jsx)("p",{className:"font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--profile-settings-helper-text)]",children:__sec.cat}),(0,$jsxMod.jsx)("div",{className:"w-full flex flex-col gap-5",children:__sec.items.map(__p=>{let __pOn="boolean"==typeof __akiraCfg[__p.key]?__akiraCfg[__p.key]:__p.def;return(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-2",children:[(0,$jsxMod.jsxs)("div",{className:"w-full flex items-start justify-between gap-4",children:[(0,$jsxMod.jsxs)("div",{className:"flex-1 flex flex-col gap-2",children:[(0,$jsxMod.jsxs)("span",{className:$titleClass,children:[__p.title,__p.reload&&(0,$jsxMod.jsx)("span",{className:"ml-1.5 font-mono text-xs font-normal text-[color:var(--profile-settings-helper-text)]",children:"(reload)"})]}),(0,$jsxMod.jsx)("p",{className:"$helperClass",children:__p.desc})]}),(0,$jsxMod.jsx)($switchFn,{checked:__pOn,disabled:!__akiraMaster,onCheckedChange:__v=>__akiraSave({...__akiraCfg,[__p.key]:__v}),ariaLabel:__p.title})]}),$subRowRenderJs]},__p.key)})})]},__sec.cat))})"""
     }
 
+    val importPanelJs =
+        """__akiraImp&&(0,$jsxMod.jsxs)("div",{className:"flex w-full flex-col gap-2 border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] p-3",children:[(0,$jsxMod.jsx)("textarea",{value:__akiraTxt,onChange:__e=>__setAkiraTxt(__e.target.value),rows:4,placeholder:"Paste exported JSON settings here...",className:"w-full resize-none border border-[color:var(--profile-settings-option-border)] bg-transparent p-2 font-mono text-xs text-[color:var(--base-text-primary)] focus:outline-none"}),(0,$jsxMod.jsxs)("div",{className:"grid w-full grid-cols-2 gap-2",children:[(0,$jsxMod.jsx)("button",{type:"button",onClick:()=>__setAkiraImp(!1),className:"h-9 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Cancel"}),(0,$jsxMod.jsx)("button",{type:"button",onClick:__akiraDoImp,className:"h-9 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-bg-card)]",children:"Apply JSON"})]})]})"""
+
     val modalJs =
-        """,__akiraOpen&&(0,$jsxMod.jsx)($modalMod.FullPageModal,{title:"$escapedTitle",onClose:()=>__setAkiraOpen(!1),contentClassName:"overflow-y-hidden pb-0",children:(0,$jsxMod.jsx)("div",{className:"flex h-full min-h-0 flex-1 flex-col",children:(0,$jsxMod.jsx)("div",{className:"flex min-h-0 flex-1 touch-pan-y flex-col overflow-y-auto overscroll-contain px-6 pb-10 pt-6 [-webkit-overflow-scrolling:touch]",children:(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-6",children:[(0,$jsxMod.jsxs)("div",{className:"w-full flex items-start justify-between gap-4 bg-[color:var(--base-bg-card)] p-4",style:$btnStyle,children:[(0,$jsxMod.jsxs)("div",{className:"flex-1 flex flex-col gap-2",children:[(0,$jsxMod.jsx)("span",{className:$titleClass,children:"Enable $escapedTitle"}),(0,$jsxMod.jsx)("p",{className:"$helperClass",children:"Master switch for all runtime patches"})]}),(0,$jsxMod.jsx)($switchFn,{checked:__akiraMaster,onCheckedChange:__v=>__akiraSave({...__akiraCfg,__enabled:__v}),ariaLabel:"Enable $escapedTitle"})]}),$itemsRenderJs,(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-3 pt-2",children:[__akiraDirty&&(0,$jsxMod.jsx)("p",{className:"font-mono text-xs font-medium leading-5 text-[color:var(--base-text-primary)]",children:"Changes saved. Tap Apply & reload so cached screens update."}),(0,$jsxMod.jsx)("p",{className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"APK-level patches (telemetry, MicroG-RE, Pairip) are applied at build time. Settings persist across sign-out."}),(0,$jsxMod.jsxs)("div",{className:"grid w-full grid-cols-2 gap-3",children:[(0,$jsxMod.jsx)("button",{type:"button",onClick:__akiraReset,className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-text-primary)]",children:"Reset defaults"}),(0,$jsxMod.jsx)("button",{type:"button",onClick:()=>window.location.reload(),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-bg-card)]",children:"Apply & reload"})]})]})]})})})})"""
+        """,__akiraOpen&&(0,$jsxMod.jsx)($modalMod.FullPageModal,{title:"$escapedTitle",onClose:()=>__setAkiraOpen(!1),contentClassName:"overflow-y-hidden pb-0",children:(0,$jsxMod.jsx)("div",{className:"flex h-full min-h-0 flex-1 flex-col",children:(0,$jsxMod.jsx)("div",{className:"flex min-h-0 flex-1 touch-pan-y flex-col overflow-y-auto overscroll-contain px-6 pb-10 pt-6 [-webkit-overflow-scrolling:touch]",children:(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-6",children:[(0,$jsxMod.jsxs)("div",{className:"w-full flex items-start justify-between gap-4 bg-[color:var(--base-bg-card)] p-4",style:$btnStyle,children:[(0,$jsxMod.jsxs)("div",{className:"flex-1 flex flex-col gap-2",children:[(0,$jsxMod.jsx)("span",{className:$titleClass,children:"Enable $escapedTitle"}),(0,$jsxMod.jsx)("p",{className:"$helperClass",children:"Master switch for all runtime patches"})]}),(0,$jsxMod.jsx)($switchFn,{checked:__akiraMaster,onCheckedChange:__v=>__akiraSave({...__akiraCfg,__enabled:__v}),ariaLabel:"Enable $escapedTitle"})]}),$itemsRenderJs,(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-3 pt-2",children:[__akiraDirty&&(0,$jsxMod.jsx)("p",{className:"font-mono text-xs font-medium leading-5 text-[color:var(--base-text-primary)]",children:"Changes saved. Tap Apply & reload so cached screens update."}),__akiraMsg&&(0,$jsxMod.jsx)("p",{className:"font-mono text-xs leading-5 text-[color:var(--base-text-primary)]",children:__akiraMsg}),(0,$jsxMod.jsx)("p",{className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"APK-level patches (telemetry, MicroG-RE, Pairip) are applied at build time. Settings persist across sign-out."}),(0,$jsxMod.jsxs)("div",{className:"grid w-full grid-cols-2 gap-3",children:[(0,$jsxMod.jsx)("button",{type:"button",onClick:__akiraReset,className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-text-primary)]",children:"Reset defaults"}),(0,$jsxMod.jsx)("button",{type:"button",onClick:()=>window.location.reload(),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-bg-card)]",children:"Apply & reload"})]}),(0,$jsxMod.jsxs)("div",{className:"grid w-full grid-cols-3 gap-2",children:[(0,$jsxMod.jsx)("button",{type:"button",onClick:__akiraExport,className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Export"}),(0,$jsxMod.jsx)("button",{type:"button",onClick:()=>__setAkiraImp(__v=>!__v),className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Import"}),(0,$jsxMod.jsx)("button",{type:"button",onClick:__akiraDebug,className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Debug info"})]}),$importPanelJs]})]})})})})"""
 
     content = content.replaceRange(
         footerMatch.range,
@@ -144,8 +178,8 @@ internal fun akiraSettingsModalPostProcessor(
 
 @Suppress("unused")
 val akiraPatchesSettingsPatch = patch(
-    name = "Akira patches menu",
-    description = "Adds an \"Akira patches\" menu in Profile -> Settings, matching the app UI, to turn installed runtime patches on/off grouped by category.",
+    name = PATCH_NAME,
+    description = "Adds an \"Akira patches\" menu in Profile -> Settings, matching the app UI, to turn installed runtime patches and sub-options on/off grouped by category, plus Export/Import backup and Debug info.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
@@ -173,6 +207,6 @@ val akiraPatchesSettingsPatch = patch(
         val resolvedTitle = menuTitle?.trim()?.takeIf { it.isNotEmpty() } ?: "Akira patches"
 
         JsChunkWorkspace.configureRuntime(startEnabled = initialMaster)
-        JsChunkWorkspace.registerPostProcessor(akiraSettingsModalPostProcessor(resolvedTitle))
+        JsChunkWorkspace.registerPostProcessor(PATCH_NAME, akiraSettingsModalPostProcessor(resolvedTitle))
     }
 }

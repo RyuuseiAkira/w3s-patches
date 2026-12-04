@@ -66,6 +66,6 @@ val unlockCurriculumMapPatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(UNLOCK_CURRICULUM_TOGGLE)
-        JsChunkWorkspace.registerRules(unlockCurriculumRules())
+        JsChunkWorkspace.registerRules("Unlock curriculum map", unlockCurriculumRules())
     }
 }

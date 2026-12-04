@@ -78,6 +78,6 @@ val skipOnboardingToursPatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(SKIP_ONBOARDING_TOURS_TOGGLE)
-        JsChunkWorkspace.registerRules(skipOnboardingToursRules())
+        JsChunkWorkspace.registerRules("Skip onboarding tours", skipOnboardingToursRules())
     }
 }

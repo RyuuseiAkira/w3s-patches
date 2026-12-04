@@ -67,6 +67,6 @@ val bypassForcedUpdatesPatch = patch(
 
     execute {
         JsChunkWorkspace.registerToggle(BYPASS_FORCED_UPDATES_TOGGLE)
-        JsChunkWorkspace.registerRules(bypassForcedUpdatesRules())
+        JsChunkWorkspace.registerRules("Bypass forced updates", bypassForcedUpdatesRules())
     }
 }

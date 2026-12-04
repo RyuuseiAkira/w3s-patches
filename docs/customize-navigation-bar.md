@@ -3,11 +3,11 @@
 - **Patch name:** `Customize navigation bar`
 - **Category:** `Interface`
 - **Default:** `false` (off by default)
-- **Options:**
-  - `hideClashAndQuests` (`Boolean`, default `true`) — Hides **Code Clash** and **Weekly Quests** tabs when Focus navigation is enabled.
-  - `hideLeaderboard` (`Boolean`, default `true`) — Hides **Leaderboard / League** tabs when Focus navigation is enabled (preserving **Weekly Quests** access on the bottom tab bar if `hideClashAndQuests` is set to `false`).
-  - `hideCertificates` (`Boolean`, default `true`) — Hides the external **Certificates** link in the tablet/landscape side navigation when Focus navigation is enabled.
-- **Runtime toggle:** Settings → Akira patches (`focusNavigation`, live-toggled)
+- **Options (seed initial defaults — also toggleable live in Settings → Akira patches):**
+  - `hideClashAndQuests` (`Boolean`, default `true`) — Initial default for hiding **Code Clash** and **Weekly Quests** (`focusNav.clash`).
+  - `hideLeaderboard` (`Boolean`, default `true`) — Initial default for hiding **Leaderboard / League** (`focusNav.league`), dynamically preserving **Weekly Quests** on the bottom tab bar whenever `focusNav.clash` is off.
+  - `hideCertificates` (`Boolean`, default `true`) — Initial default for hiding the external **Certificates** link in the tablet/landscape side navigation (`focusNav.certs`).
+- **Runtime toggle:** Settings → Akira patches (`focusNavigation` + 3 live sub-switches)
 - **Dependencies:** `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch`
 - **Source:** [`CustomizeNavigationBarPatch.kt`](../patches/src/main/kotlin/app/w3s/patches/w3schools/misc/ui/CustomizeNavigationBarPatch.kt)
 

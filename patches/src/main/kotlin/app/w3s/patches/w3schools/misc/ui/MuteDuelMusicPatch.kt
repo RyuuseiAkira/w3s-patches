@@ -61,6 +61,6 @@ val muteDuelMusicPatch = patch(
     execute {
         JsChunkWorkspace.registerToggle(MUTE_DUEL_MUSIC_TOGGLE)
         JsChunkWorkspace.registerPreservedStorageKey(DUEL_MUSIC_STORAGE_KEY)
-        JsChunkWorkspace.registerRules(muteDuelMusicRules())
+        JsChunkWorkspace.registerRules("Mute Code Duel music", muteDuelMusicRules())
     }
 }
