@@ -24,7 +24,7 @@ For Google Sign-In, install [**MicroG-RE**](https://github.com/MorpheApp/MicroG-
 ## 🩹 Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.3.0-dev.8](https://github.com/RyuuseiAkira/w3s-patches/releases/tag/v1.3.0-dev.8)**&nbsp;&nbsp;•&nbsp;&nbsp;14 patches total
+> **[v1.3.0-dev.9](https://github.com/RyuuseiAkira/w3s-patches/releases/tag/v1.3.0-dev.9)**&nbsp;&nbsp;•&nbsp;&nbsp;14 patches total
 <details open>
 <summary>📦 W3Schools&nbsp;&nbsp;•&nbsp;&nbsp;14 patches</summary>
 <br>
@@ -48,7 +48,7 @@ For Google Sign-In, install [**MicroG-RE**](https://github.com/MorpheApp/MicroG-
 | **Quiz study helper** | Adds Fill answer and Learn why controls before submitting and unlocks Show answer across all quiz question types when you get stuck. Can be toggled on/off in Settings -> Akira patches. |
 | **Skip onboarding tours** | Suppresses spotlight tours on Home and Advent, map chest intro popups, and the Code Duel battle intro modal. Can be toggled on/off in Settings -> Akira patches. |
 | **Unlimited energy** | Bypasses client-side energy consumption, reports full charges, and shows the unlimited energy UI. Can be toggled on/off in Settings -> Akira patches. |
-| **Unlock Lynx Advent calendar** | Unlocks the 24-door Lynx Advent Calendar tab year-round and enables the w3s-advent-dev-date override outside dev builds (server-side reward claims still validate dates). Can be toggled on/off in Settings -> Akira patches. |
+| **Unlock Lynx Advent calendar** | Unlocks the 24-door Lynx Advent Calendar tab year-round, unfreezes missed past doors, unlocks future doors so all 24 activities are playable, and enables w3s-advent-dev-date outside dev builds. Can be toggled on/off in Settings -> Akira patches. |
 | **Unlock curriculum map** | Unlocks sequential lessons, checkpoints, and milestones on the curriculum map and removes overview unlock upsell banners. Can be toggled on/off in Settings -> Akira patches. |
 
 </details>

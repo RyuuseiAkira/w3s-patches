@@ -1,3 +1,9 @@
+## [1.3.0-dev.9](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.8...v1.3.0-dev.9) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* unfreeze missed past doors and unlock future doors in Lynx Advent calendar ([878adbe](https://github.com/RyuuseiAkira/w3s-patches/commit/878adbe69a780ff4e41e0e57e866bba5ee0eaa0e))
+
 ## [1.3.0-dev.8](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.7...v1.3.0-dev.8) (2026-12-04)
 
 ### 🐛 Bug Fixes

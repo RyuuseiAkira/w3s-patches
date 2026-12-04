@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.3.0-dev.8** (`dev`) · **14 patches** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.3.0-dev.9** (`dev`) · **14 patches** · back to [README](README.md)
 
 ---
 
@@ -25,7 +25,7 @@
 | **Quiz study helper** | Adds Fill answer and Learn why controls before submitting and unlocks Show answer across all quiz question types when you get stuck. Can be toggled on/off in Settings -> Akira patches. |
 | **Skip onboarding tours** | Suppresses spotlight tours on Home and Advent, map chest intro popups, and the Code Duel battle intro modal. Can be toggled on/off in Settings -> Akira patches. |
 | **Unlimited energy** | Bypasses client-side energy consumption, reports full charges, and shows the unlimited energy UI. Can be toggled on/off in Settings -> Akira patches. |
-| **Unlock Lynx Advent calendar** | Unlocks the 24-door Lynx Advent Calendar tab year-round and enables the w3s-advent-dev-date override outside dev builds (server-side reward claims still validate dates). Can be toggled on/off in Settings -> Akira patches. |
+| **Unlock Lynx Advent calendar** | Unlocks the 24-door Lynx Advent Calendar tab year-round, unfreezes missed past doors, unlocks future doors so all 24 activities are playable, and enables w3s-advent-dev-date outside dev builds. Can be toggled on/off in Settings -> Akira patches. |
 | **Unlock curriculum map** | Unlocks sequential lessons, checkpoints, and milestones on the curriculum map and removes overview unlock upsell banners. Can be toggled on/off in Settings -> Akira patches. |
 
 ---
