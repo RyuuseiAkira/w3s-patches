@@ -69,9 +69,10 @@ class JsChunkEngineTest {
             """let P=[h.HAPTICS_ENABLED_PREFIX];async function out(){await (0,a.signOut)();localStorage.clear()}""" +
             """async function U(){if(!r.Capacitor.isNativePlatform())return;let{userId:g}=h;if(!g)return void await K();}""",
         "${CHUNKS_PREFIX}advent.js" to
-            """// isAdventVisible getAdventDecemberDay""" + "\n" +
+            """// isAdventVisible getAdventDecemberDay ADVENT_DAYS""" + "\n" +
             """let n="w3s-advent-dev-date";function r(){if("dev"!==(0,t.getEnv)())return null;try{let e=window.localStorage.getItem(n);return e}catch{return null}}""" +
-            """function o(e){return 2026!==e.getFullYear()||11!==e.getMonth()?null:e.getDate()}""",
+            """function o(e){return 2026!==e.getFullYear()||11!==e.getMonth()?null:e.getDate()}""" +
+            """function doors(e,t){return Array.from({length:24},(a,s)=>{var n,l;return{day:s+1,state:(n=s+1,l=e.has(s+1),n>t?"locked":l?"open":n===t?"today":"frozen")}})}""",
         "${CHUNKS_PREFIX}tours.js" to
             """function Tour({userId:e,ready:t}){(0,r.useEffect)(()=>{if(!t||!e)return void o(null);let r=!1;return(async()=>{try{let a=l.storage.getItem(`${'$'}{s.HOME_TOUR_SEEN_PREFIX}${'$'}{e}`)}catch{}})()},[e,t]);""" +
             """(async()=>{let e=`${'$'}{s.CHEST_DIALOG_SEEN_PREFIX}${'$'}{y}-${'$'}{i}`,r=`${'$'}{s.WELCOME_CHEST_SEEN_PREFIX}${'$'}{y}-${'$'}{o}`;return e+r})()}""",

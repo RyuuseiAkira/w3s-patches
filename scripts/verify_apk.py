@@ -654,6 +654,16 @@ def verify(target_path: Path) -> int:
                     )
                     hits["UnlockAdventCalendarPatch.kt.ADVENT_DECEMBER_DAY_REGEX"].append(name)
                     changed = True
+            if "ADVENT_DAYS" in content and '"frozen"' in content:
+                m_ad3 = rx_ad["ADVENT_DOOR_STATE_REGEX"].search(content)
+                if m_ad3:
+                    content = replace_match(
+                        content,
+                        m_ad3,
+                        f'{m_ad3.group(1)}({en_ad}?({m_ad3.group(4)}?"open":"today"):({m_ad3.group(5)})){m_ad3.group(6)}',
+                    )
+                    hits["UnlockAdventCalendarPatch.kt.ADVENT_DOOR_STATE_REGEX"].append(name)
+                    changed = True
 
             # EnableDeveloperToolsPatch
             rx_dt = rx_by_patch["EnableDeveloperToolsPatch.kt"]

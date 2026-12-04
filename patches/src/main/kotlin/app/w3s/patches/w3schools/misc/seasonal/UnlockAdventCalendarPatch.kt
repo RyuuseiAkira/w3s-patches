@@ -20,10 +20,14 @@ private val ADVENT_DECEMBER_DAY_REGEX = Regex(
     """(function $IDENT\(($IDENT)\)\{return )(2026!==\2\.getFullYear\(\)\|\|11!==\2\.getMonth\(\))\?null:(\2\.getDate\(\)\})""",
 )
 
+private val ADVENT_DOOR_STATE_REGEX = Regex(
+    """(return\{day:($IDENT)\+1,state:\(($IDENT)=\2\+1,($IDENT)=$IDENT\.has\(\2\+1\),)(\3>$IDENT\?"locked":\4\?"open":\3===$IDENT\?"today":"frozen")(\)\})""",
+)
+
 internal val UNLOCK_ADVENT_CALENDAR_TOGGLE = AkiraToggleSpec(
     key = AkiraRuntime.KEY_UNLOCK_ADVENT_CALENDAR,
     title = "Unlock Lynx Advent calendar",
-    description = "Show the 24-door Advent calendar tab year-round and allow date overrides",
+    description = "Unlock and unfreeze all 24 Advent calendar doors year-round",
     category = CATEGORY_INTERFACE,
     defaultEnabled = true,
     requiresReload = true,
@@ -55,13 +59,26 @@ internal fun unlockAdventCalendarRules(): List<ChunkRule> {
                 "$header$dateCond?($enabledCheck?Math.min(24,$dateArg.getDate()):null):$tail"
             },
         ),
+        ChunkRule(
+            id = "UnlockAdventCalendar.unfreezeAndUnlockDoors",
+            prefilter = { it.contains("ADVENT_DAYS") && it.contains("\"frozen\"") },
+            regex = ADVENT_DOOR_STATE_REGEX,
+            transform = { match ->
+                val prefix = match.groupValues[1]
+                val isCompletedVar = match.groupValues[4]
+                val origStateExpr = match.groupValues[5]
+                val suffix = match.groupValues[6]
+                // Treat all uncompleted doors (both past frozen and future locked) as playable "today" doors.
+                "$prefix($enabledCheck?($isCompletedVar?\"open\":\"today\"):($origStateExpr))$suffix"
+            },
+        ),
     )
 }
 
 @Suppress("unused")
 val unlockAdventCalendarPatch = patch(
     name = "Unlock Lynx Advent calendar",
-    description = "Unlocks the 24-door Lynx Advent Calendar tab year-round and enables the w3s-advent-dev-date override outside dev builds (server-side reward claims still validate dates). Can be toggled on/off in Settings -> Akira patches.",
+    description = "Unlocks the 24-door Lynx Advent Calendar tab year-round, unfreezes missed past doors, unlocks future doors so all 24 activities are playable, and enables w3s-advent-dev-date outside dev builds. Can be toggled on/off in Settings -> Akira patches.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
