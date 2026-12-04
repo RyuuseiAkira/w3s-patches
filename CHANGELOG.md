@@ -1,3 +1,13 @@
+## [1.3.0-dev.10](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.9...v1.3.0-dev.10) (2026-12-04)
+
+### ✨ New Features
+
+* add Wave 2 UI/theme patches, GTM blocking, and workspace hardening ([6d2eefc](https://github.com/RyuuseiAkira/w3s-patches/commit/6d2eefc9ab601097015999f1bda61adaf53f71ce))
+
+### 🐛 Bug Fixes
+
+* **workspace:** validate conflicting bootstrap snippet ID before mutating map ([206957f](https://github.com/RyuuseiAkira/w3s-patches/commit/206957faf8d667191f152111ebcebff753d34d92))
+
 ## [1.3.0-dev.9](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.8...v1.3.0-dev.9) (2026-12-04)
 
 ### 🐛 Bug Fixes
