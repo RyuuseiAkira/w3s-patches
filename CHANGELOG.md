@@ -1,3 +1,9 @@
+## [1.3.0-dev.3](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.2...v1.3.0-dev.3) (2026-12-04)
+
+### ✨ New Features
+
+* add Akira patches in-app settings menu with runtime toggles ([3902549](https://github.com/RyuuseiAkira/w3s-patches/commit/3902549e3c0e85380b073015692a3284ca8c1ef1))
+
 ## [1.3.0-dev.2](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.1...v1.3.0-dev.2) (2026-12-03)
 
 ### 🐛 Bug Fixes
