@@ -1,3 +1,9 @@
+## [1.3.0-dev.5](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.4...v1.3.0-dev.5) (2026-12-04)
+
+### ✨ New Features
+
+* single-pass JS chunk engine, AkiraRuntime v2, patch options, bytecode hardening, and CI ([364ecc3](https://github.com/RyuuseiAkira/w3s-patches/commit/364ecc308e49c6c7bd892185522cecbf0aba7230))
+
 ## [1.3.0-dev.4](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.3...v1.3.0-dev.4) (2026-12-04)
 
 ### 🐛 Bug Fixes
