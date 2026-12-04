@@ -1,3 +1,9 @@
+## [1.3.0-dev.6](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.5...v1.3.0-dev.6) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* harden bytecode stubs, thread-local workspace, settings fallback, and GMS manifest rewrites ([afdcb87](https://github.com/RyuuseiAkira/w3s-patches/commit/afdcb87082393ed307489e6dceb6e8ba3802293a))
+
 ## [1.3.0-dev.5](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.4...v1.3.0-dev.5) (2026-12-04)
 
 ### ✨ New Features
