@@ -1,3 +1,9 @@
+## [1.3.0-dev.11](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.10...v1.3.0-dev.11) (2026-12-04)
+
+### ✨ New Features
+
+* add runtime sub-options, owner-tagged rules, settings backup/debug, source sync test, and CI hardening ([4f91018](https://github.com/RyuuseiAkira/w3s-patches/commit/4f9101811db27442e6f75227c961e09f757753b7))
+
 ## [1.3.0-dev.10](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.9...v1.3.0-dev.10) (2026-12-04)
 
 ### ✨ New Features
