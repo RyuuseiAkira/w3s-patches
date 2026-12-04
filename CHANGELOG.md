@@ -1,3 +1,9 @@
+## [1.3.0-dev.7](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.6...v1.3.0-dev.7) (2026-12-04)
+
+### ✨ New Features
+
+* add copy code, quiz study helper, skip tours, advent unlock, and expand privacy/upsell patches ([7e3e89b](https://github.com/RyuuseiAkira/w3s-patches/commit/7e3e89be58ac9bff71f12db4449c5067ede840f1))
+
 ## [1.3.0-dev.6](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.5...v1.3.0-dev.6) (2026-12-04)
 
 ### 🐛 Bug Fixes
