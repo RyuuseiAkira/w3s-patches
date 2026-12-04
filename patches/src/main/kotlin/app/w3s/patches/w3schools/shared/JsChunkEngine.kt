@@ -54,9 +54,11 @@ internal object JsChunkEngine {
         val working = LinkedHashMap<String, String>(chunks.size)
         working.putAll(chunks)
         val modifiedKeys = LinkedHashSet<String>()
-        val hitsByRule = LinkedHashMap<String, MutableList<String>>()
+        val hitsByRule = LinkedHashMap<String, MutableList<String>>(rules.size + 2)
         for (rule in rules) {
-            hitsByRule[rule.id] = mutableListOf()
+            if (hitsByRule.put(rule.id, mutableListOf()) != null) {
+                throw PatchException("Duplicate JS rule ID '${rule.id}' registered.")
+            }
         }
 
         if (runtimeBootstrap != null) {
@@ -69,7 +71,8 @@ internal object JsChunkEngine {
             val bootstrapHits = mutableListOf<String>()
             for (entry in turbopackEntries) {
                 val original = working[entry] ?: continue
-                if (!original.startsWith(runtimeBootstrap)) {
+                // Guard against the canonical marker so repeated runs stay idempotent even if startEnabled differs.
+                if (!original.contains(AkiraRuntime.BOOTSTRAP_MARKER)) {
                     working[entry] = runtimeBootstrap + original
                     modifiedKeys.add(entry)
                 }
@@ -145,56 +148,71 @@ internal object JsChunkEngine {
     }
 }
 
+/**
+ * Thread-isolated registration state matching Morphe Patcher's per-thread context lifecycle.
+ * Cleared via [clear] in `jsChunkWorkspacePatch.finalize` so pooled worker threads never retain rules.
+ */
 internal object JsChunkWorkspace {
-    private val rules = mutableListOf<ChunkRule>()
-    private val toggles = LinkedHashMap<String, AkiraToggleSpec>()
-    private val postProcessors = mutableListOf<ChunkPostProcessor>()
-    private var needsRuntimeBootstrap = false
-    private var runtimeStartEnabled = true
-
-    fun reset() {
-        rules.clear()
-        toggles.clear()
-        postProcessors.clear()
-        needsRuntimeBootstrap = false
-        runtimeStartEnabled = true
+    private class Session {
+        val rules = mutableListOf<ChunkRule>()
+        val toggles = LinkedHashMap<String, AkiraToggleSpec>()
+        val postProcessors = mutableListOf<ChunkPostProcessor>()
+        var needsRuntimeBootstrap = false
+        var runtimeStartEnabled = true
     }
 
-    fun registerRules(vararg chunkRules: ChunkRule) {
-        rules.addAll(chunkRules)
+    private val threadSession = ThreadLocal<Session>()
+
+    private fun current(): Session {
+        var session = threadSession.get()
+        if (session == null) {
+            session = Session()
+            threadSession.set(session)
+        }
+        return session
+    }
+
+    fun reset() {
+        threadSession.set(Session())
+    }
+
+    fun clear() {
+        threadSession.remove()
     }
 
     fun registerRules(chunkRules: Iterable<ChunkRule>) {
-        rules.addAll(chunkRules)
+        current().rules.addAll(chunkRules)
     }
 
     fun registerToggle(spec: AkiraToggleSpec) {
-        toggles[spec.key] = spec
-        needsRuntimeBootstrap = true
+        val session = current()
+        session.toggles[spec.key] = spec
+        session.needsRuntimeBootstrap = true
     }
 
     fun configureRuntime(startEnabled: Boolean) {
-        runtimeStartEnabled = startEnabled
-        needsRuntimeBootstrap = true
+        val session = current()
+        session.runtimeStartEnabled = startEnabled
+        session.needsRuntimeBootstrap = true
     }
 
     fun registerPostProcessor(processor: ChunkPostProcessor) {
-        postProcessors.add(processor)
+        current().postProcessors.add(processor)
     }
 
-    fun snapshotRules(): List<ChunkRule> = rules.toList()
+    fun snapshotRules(): List<ChunkRule> = current().rules.toList()
 
-    fun snapshotToggles(): List<AkiraToggleSpec> = toggles.values.toList()
+    fun snapshotToggles(): List<AkiraToggleSpec> = current().toggles.values.toList()
 
-    fun snapshotPostProcessors(): List<ChunkPostProcessor> = postProcessors.toList()
+    fun snapshotPostProcessors(): List<ChunkPostProcessor> = current().postProcessors.toList()
 
-    fun shouldInjectBootstrap(): Boolean = needsRuntimeBootstrap
+    fun shouldInjectBootstrap(): Boolean = current().needsRuntimeBootstrap
 
-    fun isRuntimeStartEnabled(): Boolean = runtimeStartEnabled
+    fun isRuntimeStartEnabled(): Boolean = current().runtimeStartEnabled
 }
 
 /**
- * Internal workspace patch that executes before all JS patches to reset registration state,
+ * Internal workspace patch that executes before all JS patches to initialize thread-local state,
  * and finalizes last (Morphe runs finalize blocks in reverse execution order) to apply every
  * registered JS chunk transform in a single pass over `assets/public/_next/static/chunks/`.
  */
@@ -241,7 +259,7 @@ val jsChunkWorkspacePatch = patch {
                 resourceFile(entry).writeText(updatedContent)
             }
         } finally {
-            JsChunkWorkspace.reset()
+            JsChunkWorkspace.clear()
         }
     }
 }

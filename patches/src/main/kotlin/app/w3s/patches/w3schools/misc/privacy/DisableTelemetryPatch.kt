@@ -1,6 +1,7 @@
 // patches/src/main/kotlin/app/w3s/patches/w3schools/misc/privacy/DisableTelemetryPatch.kt
 package app.w3s.patches.w3schools.misc.privacy
 
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
@@ -41,7 +42,15 @@ val disableTelemetryPatch = patch(
     dependsOn(pairipLicenseBypassPatch)
 
     execute {
-        if (disableMetaSdk != false) {
+        val metaEnabled = disableMetaSdk != false
+        val rcEnabled = disableRevenueCatTelemetry != false
+        if (!metaEnabled && !rcEnabled) {
+            throw PatchException(
+                "At least one option (disableMetaSdk or disableRevenueCatTelemetry) must be enabled.",
+            )
+        }
+
+        if (metaEnabled) {
             var metaMatched = 0
             metaMatched += listOf(
                 FacebookAutoLogAppEventsEnabledFingerprint,
@@ -103,7 +112,7 @@ val disableTelemetryPatch = patch(
             }
         }
 
-        if (disableRevenueCatTelemetry != false) {
+        if (rcEnabled) {
             val rcMatched = listOf(
                 RevenueCatDiagnosticsTrackEntryFingerprint,
                 RevenueCatDiagnosticsTrackNameMapFingerprint,

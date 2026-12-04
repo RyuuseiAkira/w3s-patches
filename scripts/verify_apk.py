@@ -113,8 +113,8 @@ def load_akira_toggle_specs() -> list[dict[str, object]]:
         for m in re.finditer(r"AkiraToggleSpec\(([\s\S]*?)\r?\n\)", src):
             body = m.group(1)
             key_m = re.search(r"key\s*=\s*AkiraRuntime\.(KEY_\w+)", body)
-            title_m = re.search(r'title\s*=\s*"([^"]+)"', body)
-            desc_m = re.search(r'description\s*=\s*"([^"]+)"', body)
+            title_m = re.search(r'title\s*=\s*"((?:\\.|[^"\\])*)"', body)
+            desc_m = re.search(r'description\s*=\s*"((?:\\.|[^"\\])*)"', body)
             cat_m = re.search(r"category\s*=\s*(CATEGORY_\w+)", body)
             def_m = re.search(r"defaultEnabled\s*=\s*(true|false)", body)
             rel_m = re.search(r"requiresReload\s*=\s*(true|false)", body)
@@ -167,7 +167,7 @@ def replace_match(text: str, match: re.Match[str], replacement: str) -> str:
     return text[: match.start()] + replacement + text[match.end() :]
 
 
-def iter_dex_methods(dex_bytes: bytes) -> set[tuple[str, str, str]]:
+def iter_dex_methods(dex_bytes: bytes, target_classes: set[str]) -> set[tuple[str, str, str]]:
     _, string_ids_off = struct.unpack_from("<II", dex_bytes, 56)
     _, type_ids_off = struct.unpack_from("<II", dex_bytes, 64)
     _, proto_ids_off = struct.unpack_from("<II", dex_bytes, 72)
@@ -213,9 +213,7 @@ def iter_dex_methods(dex_bytes: bytes) -> set[tuple[str, str, str]]:
         cls_idx, proto_idx, name_idx = struct.unpack_from("<HHI", dex_bytes, method_ids_off + i * 8)
         cls_name = get_type(cls_idx)
         method_name = get_str(name_idx)
-        if cls_name.startswith(
-            ("Lcom/pairip/", "Lcom/getcapacitor/", "Lcom/facebook/", "Lcom/revenuecat/", "Landroidx/credentials/")
-        ):
+        if cls_name in target_classes:
             methods.add((cls_name, method_name, get_proto(proto_idx)))
     return methods
 
@@ -532,7 +530,7 @@ def verify(target_path: Path) -> int:
                     rep = (
                         f"async function {init_fn}(){{"
                         f"let {base_v}=await {load_base}();"
-                        f"if({en_fs}){{let {cache_v}=await {load_cache}();if({cache_v})return {fetch_api}({base_v}),{cache_v}}}"
+                        f"if({en_fs}){{let {cache_v}=await {load_cache}();if({cache_v})return {fetch_api}({base_v}).catch(()=>{{}}),{cache_v}}}"
                         f"let {api_v}=await {fetch_api}({base_v});if({api_v})return {api_v};"
                         f"let {cache_v}=await {load_cache}();return {cache_v}||{base_v}}}"
                     )
@@ -598,12 +596,14 @@ def verify(target_path: Path) -> int:
                 hits["AkiraPatchesSettingsPatch.kt.SETTINGS_HEADER_REGEX"].append(settings_name)
                 react_mod, haptics_mod = m_hd.group(3), m_hd.group(4)
                 state_code = (
-                    f"let __akiraRt=globalThis.__w3sAkira,"
+                    f"let __akiraEmpty={{}},"
+                    f"__akiraRt=globalThis.__w3sAkira||{{g:(k,f)=>f,s:()=>{{}},r:()=>{{}},snap:()=>__akiraEmpty,sub:()=>()=>{{}},def:()=>!0}},"
                     f"[__akiraOpen,__setAkiraOpen]=(0,{react_mod}.useState)(!1),"
                     f"[__akiraDirty,__setAkiraDirty]=(0,{react_mod}.useState)(!1),"
                     f"__akiraCfg=(0,{react_mod}.useSyncExternalStore)(__akiraRt.sub,__akiraRt.snap,__akiraRt.snap),"
                     f'__akiraMaster="boolean"==typeof __akiraCfg.__enabled?__akiraCfg.__enabled:__akiraRt.def(),'
-                    f"__akiraSave=__next=>{{__akiraRt.s(__next),__setAkiraDirty(!0);try{{(0,{haptics_mod}.getHapticsEnabled)()&&(0,{haptics_mod}.selectionHaptic)()}}catch{{}}}};"
+                    f"__akiraSave=__next=>{{__akiraRt.s(__next),__setAkiraDirty(!0);try{{(0,{haptics_mod}.getHapticsEnabled)()&&(0,{haptics_mod}.selectionHaptic)()}}catch{{}}}},"
+                    f"__akiraReset=()=>{{Object.keys(__akiraCfg).length>0&&__akiraSave({{}})}};"
                 )
                 content = replace_match(content, m_hd, f"{m_hd.group(1)}{state_code}{m_hd.group(2)}")
 
@@ -655,18 +655,19 @@ def verify(target_path: Path) -> int:
                     f'__akiraDirty&&(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs font-medium leading-5 text-[color:var(--base-text-primary)]",children:"Changes saved. Tap Apply & reload so cached screens update."}}),'
                     f'(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"APK-level patches (telemetry, MicroG-RE, Pairip) are applied at build time. Settings persist across sign-out."}}),'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"grid w-full grid-cols-2 gap-3",children:['
-                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__akiraSave({{}}),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-text-primary)]",children:"Reset defaults"}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraReset,className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-text-primary)]",children:"Reset defaults"}}),'
                     f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>window.location.reload(),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-bg-card)]",children:"Apply & reload"}})]}})]}})]}})}})}})}})'
                 )
                 content = replace_match(content, m_ft, f"{m_ft.group(1)}{modal_js}")
                 patched_chunks[settings_name] = content
 
+        target_dex_classes = {cls_name for _, cls_name, _, _ in named_dex_fps}
         dex_methods: set[tuple[str, str, str]] = set()
         dex_blob = bytearray()
         for dex in dex_entries:
             data = base.read(dex)
             dex_blob.extend(data)
-            dex_methods.update(iter_dex_methods(data))
+            dex_methods.update(iter_dex_methods(data, target_dex_classes))
 
     failures: list[str] = []
     print(f"Target: {target_path} ({len(chunk_entries)} JS chunks, {len(dex_entries)} DEX files)")

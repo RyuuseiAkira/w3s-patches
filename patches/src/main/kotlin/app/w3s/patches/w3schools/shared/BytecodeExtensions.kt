@@ -26,8 +26,16 @@ internal fun Fingerprint.stubReturnBoolean(value: Boolean): Boolean {
 
 internal fun Fingerprint.stubReturnInt(value: Int): Boolean {
     val target = methodOrNull ?: return false
-    val op = if (value in -8..7) "const/4" else "const/16"
-    val lit = if (value >= 0) "0x${value.toString(16)}" else "-0x${(-value).toString(16)}"
+    val op = when (value) {
+        in -8..7 -> "const/4"
+        in Short.MIN_VALUE..Short.MAX_VALUE -> "const/16"
+        else -> "const"
+    }
+    val lit = if (value >= 0) {
+        "0x${value.toString(16)}"
+    } else {
+        "-0x${(-value.toLong()).toString(16)}"
+    }
     target.addInstructions(
         0,
         """

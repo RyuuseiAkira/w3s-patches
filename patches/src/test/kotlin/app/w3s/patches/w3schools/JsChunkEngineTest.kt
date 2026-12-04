@@ -19,8 +19,10 @@ import app.w3s.patches.w3schools.misc.ui.hideUpgradePromptsRules
 import app.w3s.patches.w3schools.misc.update.BYPASS_FORCED_UPDATES_TOGGLE
 import app.w3s.patches.w3schools.misc.update.bypassForcedUpdatesRules
 import app.w3s.patches.w3schools.shared.AkiraRuntime
+import app.w3s.patches.w3schools.shared.ChunkRule
 import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
 import app.w3s.patches.w3schools.shared.JsChunkEngine
+import app.w3s.patches.w3schools.shared.JsChunkWorkspace
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -100,9 +102,13 @@ class JsChunkEngineTest {
 
         val settingsOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}settings.js")
         assertTrue(settingsOut.contains("useSyncExternalStore)(__akiraRt.sub,__akiraRt.snap,__akiraRt.snap)"))
+        assertTrue(settingsOut.contains("snap:()=>__akiraEmpty"))
         assertTrue(settingsOut.contains("""cat:"Learning""""))
         assertTrue(settingsOut.contains("""cat:"System""""))
-        assertTrue(settingsOut.contains("Reset defaults"))
+        assertTrue(settingsOut.contains("onClick:__akiraReset"))
+
+        val configOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}config.js")
+        assertTrue(configOut.contains(".catch(()=>{}),"))
 
         val updateOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}update.js")
         assertTrue(updateOut.contains(""""w3s-akira-patches""""))
@@ -128,6 +134,47 @@ class JsChunkEngineTest {
                 rules = emptyList(),
                 runtimeBootstrap = AkiraRuntime.bootstrapScript(),
             )
+        }
+
+        val dupRule = ChunkRule("dup.id", { true }, Regex("a")) { "b" }
+        assertFailsWith<PatchException> {
+            JsChunkEngine.apply(
+                chunks = mapOf("${CHUNKS_PREFIX}a.js" to "a"),
+                rules = listOf(dupRule, dupRule),
+            )
+        }
+
+        // Bootstrap injection stays idempotent even when re-applied with a different startEnabled flag.
+        val firstPass = JsChunkEngine.apply(
+            chunks = mapOf("${CHUNKS_PREFIX}turbopack-a.js" to "console.log(1);"),
+            rules = emptyList(),
+            runtimeBootstrap = AkiraRuntime.bootstrapScript(startEnabled = true),
+        )
+        val secondPass = JsChunkEngine.apply(
+            chunks = firstPass.modifiedChunks,
+            rules = emptyList(),
+            runtimeBootstrap = AkiraRuntime.bootstrapScript(startEnabled = false),
+        )
+        assertTrue(secondPass.modifiedChunks.isEmpty())
+    }
+
+    @Test
+    fun `workspace isolates concurrent threads`() {
+        JsChunkWorkspace.reset()
+        try {
+            JsChunkWorkspace.registerToggle(UNLIMITED_ENERGY_TOGGLE)
+            var workerSawEmpty = false
+            val worker = Thread {
+                workerSawEmpty = JsChunkWorkspace.snapshotToggles().isEmpty()
+                JsChunkWorkspace.registerToggle(FAST_STARTUP_TOGGLE)
+                JsChunkWorkspace.clear()
+            }
+            worker.start()
+            worker.join()
+            assertTrue(workerSawEmpty)
+            assertEquals(listOf(UNLIMITED_ENERGY_TOGGLE), JsChunkWorkspace.snapshotToggles())
+        } finally {
+            JsChunkWorkspace.clear()
         }
     }
 

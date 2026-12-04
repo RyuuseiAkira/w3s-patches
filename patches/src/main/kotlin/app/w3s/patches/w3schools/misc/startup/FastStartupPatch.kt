@@ -50,7 +50,7 @@ internal fun fastStartupRules(): List<ChunkRule> {
 
                 "async function $initFn(){" +
                     "let $baseVar=await $loadBaseFn();" +
-                    "if($enabledCheck){let $cacheVar=await $loadCacheFn();if($cacheVar)return $fetchApiFn($baseVar),$cacheVar}" +
+                    "if($enabledCheck){let $cacheVar=await $loadCacheFn();if($cacheVar)return $fetchApiFn($baseVar).catch(()=>{}),$cacheVar}" +
                     "let $apiVar=await $fetchApiFn($baseVar);if($apiVar)return $apiVar;" +
                     "let $cacheVar=await $loadCacheFn();return $cacheVar||$baseVar}"
             },

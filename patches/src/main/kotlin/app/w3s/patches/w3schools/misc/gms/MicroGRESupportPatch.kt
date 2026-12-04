@@ -23,6 +23,12 @@ import app.w3s.patches.w3schools.shared.stubVoid
 
 private val PACKAGE_PREFIX_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$""")
 
+internal fun isValidVendorGroupId(value: String?): Boolean {
+    val trimmed = value?.trim() ?: return false
+    if (!PACKAGE_PREFIX_REGEX.matches(trimmed)) return false
+    return trimmed != "com.google" && !trimmed.startsWith("com.google.")
+}
+
 @Suppress("unused")
 val microGRESupportPatch = patch(
     name = "MicroG-RE support",
@@ -44,7 +50,7 @@ val microGRESupportPatch = patch(
         title = "GmsCore vendor group ID",
         description = "Package prefix of the installed GmsCore / MicroG provider (e.g. app.revanced -> app.revanced.android.gms).",
         required = true,
-        validator = { value -> !value.isNullOrBlank() && PACKAGE_PREFIX_REGEX.matches(value.trim()) },
+        validator = { isValidVendorGroupId(it) },
     )
 
     availability { installer, _ ->
@@ -69,11 +75,15 @@ val microGRESupportPatch = patch(
         // Force Android 14+ CredentialManager through CredentialProviderPlayServicesImpl -> MicroG.
         TryCreatePostUProviderFingerprint.stubReturnNull()
 
+        val permissionReplacements: Map<String, String> = GmsConstants.PERMISSIONS.associateWith { perm ->
+            perm.replaceFirst("com.google", vendorGroupId)
+        }
         val exactReplacements: Map<String, String> = buildMap {
             put("com.google", vendorGroupId)
             put("com.google.android.gms", gmsCorePackageName)
-            (GmsConstants.PERMISSIONS + GmsConstants.ACTIONS + GmsConstants.AUTHORITIES).forEach { value ->
-                put(value, value.replace("com.google", vendorGroupId))
+            putAll(permissionReplacements)
+            (GmsConstants.ACTIONS + GmsConstants.AUTHORITIES).forEach { value ->
+                put(value, value.replaceFirst("com.google", vendorGroupId))
             }
         }
         val authorityReplacements: Map<String, String> = GmsConstants.AUTHORITIES.associateWith { authority ->
@@ -102,11 +112,14 @@ val microGRESupportPatch = patch(
             manifest.elements().forEach { element ->
                 element.attributeNames.forEach attributes@{ attrName ->
                     val value = element.attribute(attrName) ?: return@attributes
-                    if (value.contains("com.google.android.c2dm")) {
-                        element.setAttribute(
-                            attrName,
-                            value.replace("com.google.android.c2dm", "$vendorGroupId.android.c2dm"),
-                        )
+                    val updated = permissionReplacements[value]
+                        ?: if (value.contains("com.google.android.c2dm")) {
+                            value.replace("com.google.android.c2dm", "$vendorGroupId.android.c2dm")
+                        } else {
+                            null
+                        }
+                    if (updated != null && updated != value) {
+                        element.setAttribute(attrName, updated)
                     }
                 }
             }

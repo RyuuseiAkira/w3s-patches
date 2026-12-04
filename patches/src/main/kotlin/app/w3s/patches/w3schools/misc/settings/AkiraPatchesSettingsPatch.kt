@@ -18,6 +18,8 @@ import app.w3s.patches.w3schools.shared.Constants.IDENT
 import app.w3s.patches.w3schools.shared.JsChunkWorkspace
 import app.w3s.patches.w3schools.shared.jsChunkWorkspacePatch
 
+private const val MAX_MENU_TITLE_LENGTH = 32
+
 private val SWITCH_FN_REGEX = Regex(
     """function ($IDENT)\(\{checked:$IDENT=!1,onCheckedChange:""",
 )
@@ -67,6 +69,11 @@ private fun buildGroupedSectionsJs(specs: List<AkiraToggleSpec>): String {
         }
 }
 
+internal fun isValidMenuTitle(value: String?): Boolean {
+    val trimmed = value?.trim() ?: return false
+    return trimmed.length in 1..MAX_MENU_TITLE_LENGTH && trimmed.none { it < ' ' }
+}
+
 internal fun akiraLogoutPreserveRules(): List<ChunkRule> {
     val storageKey = AkiraRuntime.STORAGE_KEY
     return listOf(
@@ -111,13 +118,16 @@ internal fun akiraSettingsModalPostProcessor(
     val reactMod = headerMatch.groupValues[3]
     val hapticsMod = headerMatch.groupValues[4]
 
+    // Referentially stable empty snapshot prevents useSyncExternalStore tear/loop if bootstrap hasn't run.
     val stateHookCode =
-        """let __akiraRt=globalThis.${AkiraRuntime.HELPER_GLOBAL},""" +
+        """let __akiraEmpty={},""" +
+            """__akiraRt=globalThis.${AkiraRuntime.HELPER_GLOBAL}||{g:(k,f)=>f,s:()=>{},r:()=>{},snap:()=>__akiraEmpty,sub:()=>()=>{},def:()=>!0},""" +
             """[__akiraOpen,__setAkiraOpen]=(0,$reactMod.useState)(!1),""" +
             """[__akiraDirty,__setAkiraDirty]=(0,$reactMod.useState)(!1),""" +
             """__akiraCfg=(0,$reactMod.useSyncExternalStore)(__akiraRt.sub,__akiraRt.snap,__akiraRt.snap),""" +
             """__akiraMaster="boolean"==typeof __akiraCfg.__enabled?__akiraCfg.__enabled:__akiraRt.def(),""" +
-            """__akiraSave=__next=>{__akiraRt.s(__next),__setAkiraDirty(!0);try{(0,$hapticsMod.getHapticsEnabled)()&&(0,$hapticsMod.selectionHaptic)()}catch{}};"""
+            """__akiraSave=__next=>{__akiraRt.s(__next),__setAkiraDirty(!0);try{(0,$hapticsMod.getHapticsEnabled)()&&(0,$hapticsMod.selectionHaptic)()}catch{}},""" +
+            """__akiraReset=()=>{Object.keys(__akiraCfg).length>0&&__akiraSave({})};"""
 
     content = content.replaceRange(
         headerMatch.range,
@@ -152,7 +162,7 @@ internal fun akiraSettingsModalPostProcessor(
     }
 
     val modalJs =
-        """,__akiraOpen&&(0,$jsxMod.jsx)($modalMod.FullPageModal,{title:"$escapedTitle",onClose:()=>__setAkiraOpen(!1),contentClassName:"overflow-y-hidden pb-0",children:(0,$jsxMod.jsx)("div",{className:"flex h-full min-h-0 flex-1 flex-col",children:(0,$jsxMod.jsx)("div",{className:"flex min-h-0 flex-1 touch-pan-y flex-col overflow-y-auto overscroll-contain px-6 pb-10 pt-6 [-webkit-overflow-scrolling:touch]",children:(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-6",children:[(0,$jsxMod.jsxs)("div",{className:"w-full flex items-start justify-between gap-4 bg-[color:var(--base-bg-card)] p-4",style:$btnStyle,children:[(0,$jsxMod.jsxs)("div",{className:"flex-1 flex flex-col gap-2",children:[(0,$jsxMod.jsx)("span",{className:$titleClass,children:"Enable $escapedTitle"}),(0,$jsxMod.jsx)("p",{className:"$helperClass",children:"Master switch for all runtime patches"})]}),(0,$jsxMod.jsx)($switchFn,{checked:__akiraMaster,onCheckedChange:__v=>__akiraSave({...__akiraCfg,__enabled:__v}),ariaLabel:"Enable $escapedTitle"})]}),$itemsRenderJs,(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-3 pt-2",children:[__akiraDirty&&(0,$jsxMod.jsx)("p",{className:"font-mono text-xs font-medium leading-5 text-[color:var(--base-text-primary)]",children:"Changes saved. Tap Apply & reload so cached screens update."}),(0,$jsxMod.jsx)("p",{className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"APK-level patches (telemetry, MicroG-RE, Pairip) are applied at build time. Settings persist across sign-out."}),(0,$jsxMod.jsxs)("div",{className:"grid w-full grid-cols-2 gap-3",children:[(0,$jsxMod.jsx)("button",{type:"button",onClick:()=>__akiraSave({}),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-text-primary)]",children:"Reset defaults"}),(0,$jsxMod.jsx)("button",{type:"button",onClick:()=>window.location.reload(),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-bg-card)]",children:"Apply & reload"})]})]})]})})})})"""
+        """,__akiraOpen&&(0,$jsxMod.jsx)($modalMod.FullPageModal,{title:"$escapedTitle",onClose:()=>__setAkiraOpen(!1),contentClassName:"overflow-y-hidden pb-0",children:(0,$jsxMod.jsx)("div",{className:"flex h-full min-h-0 flex-1 flex-col",children:(0,$jsxMod.jsx)("div",{className:"flex min-h-0 flex-1 touch-pan-y flex-col overflow-y-auto overscroll-contain px-6 pb-10 pt-6 [-webkit-overflow-scrolling:touch]",children:(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-6",children:[(0,$jsxMod.jsxs)("div",{className:"w-full flex items-start justify-between gap-4 bg-[color:var(--base-bg-card)] p-4",style:$btnStyle,children:[(0,$jsxMod.jsxs)("div",{className:"flex-1 flex flex-col gap-2",children:[(0,$jsxMod.jsx)("span",{className:$titleClass,children:"Enable $escapedTitle"}),(0,$jsxMod.jsx)("p",{className:"$helperClass",children:"Master switch for all runtime patches"})]}),(0,$jsxMod.jsx)($switchFn,{checked:__akiraMaster,onCheckedChange:__v=>__akiraSave({...__akiraCfg,__enabled:__v}),ariaLabel:"Enable $escapedTitle"})]}),$itemsRenderJs,(0,$jsxMod.jsxs)("div",{className:"w-full flex flex-col gap-3 pt-2",children:[__akiraDirty&&(0,$jsxMod.jsx)("p",{className:"font-mono text-xs font-medium leading-5 text-[color:var(--base-text-primary)]",children:"Changes saved. Tap Apply & reload so cached screens update."}),(0,$jsxMod.jsx)("p",{className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"APK-level patches (telemetry, MicroG-RE, Pairip) are applied at build time. Settings persist across sign-out."}),(0,$jsxMod.jsxs)("div",{className:"grid w-full grid-cols-2 gap-3",children:[(0,$jsxMod.jsx)("button",{type:"button",onClick:__akiraReset,className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-text-primary)]",children:"Reset defaults"}),(0,$jsxMod.jsx)("button",{type:"button",onClick:()=>window.location.reload(),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-bg-card)]",children:"Apply & reload"})]})]})]})})})})"""
 
     content = content.replaceRange(
         footerMatch.range,
@@ -184,8 +194,8 @@ val akiraPatchesSettingsPatch = patch(
         key = "menuTitle",
         default = "Akira patches",
         title = "Menu title",
-        description = "Label displayed on the Settings row and modal header.",
-        validator = { !it.isNullOrBlank() },
+        description = "Label displayed on the Settings row and modal header (1-32 characters).",
+        validator = { isValidMenuTitle(it) },
     )
 
     dependsOn(pairipLicenseBypassPatch, jsChunkWorkspacePatch)

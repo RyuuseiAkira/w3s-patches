@@ -71,6 +71,8 @@ class W3SchoolsPatchesTest {
         assertTrue(bootOn.contains("""k="w3s-akira-patches",d=!0"""))
         val bootOff = AkiraRuntime.bootstrapScript(startEnabled = false)
         assertTrue(bootOff.contains("""k="w3s-akira-patches",d=!1"""))
+
+        assertEquals("""a\u003c/script>\"b\nc""", AkiraRuntime.jsEscape("a</script>\"b\nc"))
     }
 
     @Test
@@ -114,6 +116,12 @@ class W3SchoolsPatchesTest {
             assertFailsWith<OptionException.ValueValidationException> {
                 vendorOpt.value = "not valid package!"
             }
+            assertFailsWith<OptionException.ValueValidationException> {
+                vendorOpt.value = "com.google"
+            }
+            assertFailsWith<OptionException.ValueValidationException> {
+                vendorOpt.value = "com.google.fork"
+            }
         } finally {
             vendorOpt.reset()
         }
@@ -128,6 +136,12 @@ class W3SchoolsPatchesTest {
         try {
             assertFailsWith<OptionException.ValueValidationException> {
                 titleOpt.value = "   "
+            }
+            assertFailsWith<OptionException.ValueValidationException> {
+                titleOpt.value = "x".repeat(33)
+            }
+            assertFailsWith<OptionException.ValueValidationException> {
+                titleOpt.value = "Bad\nTitle"
             }
         } finally {
             titleOpt.reset()

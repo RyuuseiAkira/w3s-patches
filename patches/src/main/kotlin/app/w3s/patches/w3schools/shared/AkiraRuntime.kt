@@ -13,6 +13,7 @@ internal data class AkiraToggleSpec(
 internal object AkiraRuntime {
     const val STORAGE_KEY = "w3s-akira-patches"
     const val HELPER_GLOBAL = "__w3sAkira"
+    const val BOOTSTRAP_MARKER = "globalThis.$HELPER_GLOBAL??="
 
     const val KEY_UNLIMITED_ENERGY = "unlimitedEnergy"
     const val KEY_UNLOCK_CURRICULUM = "unlockCurriculum"
@@ -22,12 +23,21 @@ internal object AkiraRuntime {
     const val KEY_FAST_STARTUP = "fastStartup"
     const val KEY_DISABLE_PUSH_PROMPTS = "disablePushPrompts"
 
-    fun jsEscape(value: String): String =
-        value
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r")
+    fun jsEscape(value: String): String = buildString(value.length + 8) {
+        for (ch in value) {
+            when (ch) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                '<' -> append("\\u003c")
+                '\u2028' -> append("\\u2028")
+                '\u2029' -> append("\\u2029")
+                else -> append(ch)
+            }
+        }
+    }
 
     /**
      * One-shot bootstrap script injected at the head of the Turbopack runtime chunk (`turbopack-*.js`).
@@ -37,7 +47,7 @@ internal object AkiraRuntime {
      */
     fun bootstrapScript(startEnabled: Boolean = true): String {
         val defMaster = if (startEnabled) "!0" else "!1"
-        return "(globalThis.$HELPER_GLOBAL??=(()=>{" +
+        return "($BOOTSTRAP_MARKER(()=>{" +
             "let k=\"$STORAGE_KEY\",d=$defMaster,c=null,l=new Set," +
             "R=()=>{if(c)return c;try{let v=JSON.parse(localStorage.getItem(k)||\"{}\");return c=v&&\"object\"==typeof v&&!Array.isArray(v)?v:{}}catch{return c={}}}," +
             "N=()=>{l.forEach(f=>{try{f()}catch{}})}," +
