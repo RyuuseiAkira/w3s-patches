@@ -16,8 +16,8 @@ For Google Sign-In, install [**MicroG-RE**](https://github.com/MorpheApp/MicroG-
 (`app.revanced.android.gms`, or configure `gmsCoreVendorGroupId` for `com.mgoogle` / `org.microg`) and add your Google account there before signing in.
 
 > GPLv3 · Not affiliated with W3Schools. Targets the W3Schools versions in the patch list below.
-> *Akira patches menu* adds an in-app **Settings → Akira patches** screen (categorized, backed by a cached `AkiraRuntime` v2 store that persists across sign-out) to toggle all 11 installed JS patches on/off at runtime (APK-level patches like *Disable tracking and analytics* and *MicroG-RE support* are build-time only).
-> **Off by default:** *Quiz study helper*, *Skip onboarding tours*, *Unlock Lynx Advent calendar* (`1.0.11+`), *Enable developer tools* (`/billing-debug`, `/devconsole`, `chrome://inspect`), *Fast startup*, *Disable push notification prompts* (including local reminder nags), and *MicroG-RE support*.
+> *Akira patches menu* adds an in-app **Settings → Akira patches** screen (categorized, backed by a cached `AkiraRuntime` v2 store that persists across sign-out) to toggle installed runtime patches on/off without reinstalling (APK-level patches like *Disable tracking and analytics* and *MicroG-RE support* are build-time only).
+> **Off by default:** *AMOLED dark theme*, *Enable pinch-to-zoom*, *Instant dialogue*, *Customize navigation bar*, *Mute Code Duel music*, *Quiz study helper*, *Skip onboarding tours*, *Unlock Lynx Advent calendar* (`1.0.11+`), *Enable developer tools* (`/billing-debug`, `/devconsole`, `chrome://inspect`), *Fast startup*, *Disable push notification prompts* (including local reminder nags), and *MicroG-RE support*.
 > Chapter lessons, exercises, and copyable code blocks are enabled via *Unlock curriculum map*, *Unlimited energy*, and *Copy code button*, and all patches include an internal Pairip license check bypass so sideloaded builds start cleanly.
 > Server-enforced features (Code Duel daily cap, Full Access, certification exams, unclaimed avatar asset claims, backend League XP boost, and the static Daily Quests placeholder UI) remain controlled by W3Schools' servers.
 
@@ -66,6 +66,11 @@ Technical notes, bytecode hooks, regex targets, and client/server scope live in 
 - [Bypass forced updates](docs/bypass-forced-updates.md)
 - [Disable tracking and analytics](docs/disable-telemetry.md)
 - [Hide upgrade prompts](docs/hide-upgrade-prompts.md)
+- [AMOLED dark theme](docs/amoled-dark-theme.md)
+- [Enable pinch-to-zoom](docs/enable-pinch-to-zoom.md)
+- [Instant dialogue](docs/instant-dialogue.md)
+- [Customize navigation bar](docs/customize-navigation-bar.md)
+- [Mute Code Duel music](docs/mute-duel-music.md)
 - [Skip onboarding tours](docs/skip-onboarding-tours.md)
 - [Unlock Lynx Advent calendar](docs/unlock-advent-calendar.md)
 - [Enable developer tools](docs/enable-developer-tools.md)

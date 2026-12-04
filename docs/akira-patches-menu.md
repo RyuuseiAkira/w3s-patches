@@ -21,7 +21,7 @@ Inside **Akira patches**, users can:
 - Toggle a **Master switch (`Enable Akira patches`)** to temporarily disable/re-enable all runtime JS patches at once (dimming individual rows when off).
 - Toggle each installed JS patch individually (grouped by category, with `(reload)` hints for cold-start hooks) without rebuilding or reinstalling the APK:
   - **Learning:** Unlimited energy (`unlimitedEnergy`), Unlock curriculum map (`unlockCurriculum`), Copy code button (`copyCodeButton`), Quiz study helper (`quizStudyHelper`)
-  - **Interface:** Hide upgrade prompts (`hideUpgradePrompts`), Skip onboarding tours (`skipOnboardingTours`), Unlock Lynx Advent calendar (`unlockAdventCalendar`)
+  - **Interface:** AMOLED dark theme (`amoledDarkTheme`), Pinch-to-zoom (`enablePinchZoom`), Instant dialogue (`instantDialogue`), Focus navigation (`focusNavigation`), Mute Code Duel music (`muteDuelMusic`), Hide upgrade prompts (`hideUpgradePrompts`), Skip onboarding tours (`skipOnboardingTours`), Unlock Lynx Advent calendar (`unlockAdventCalendar`)
   - **Privacy:** Disable push & reminders (`disablePushPrompts`)
   - **System:** Bypass forced updates (`bypassForcedUpdates`), Developer tools (`enableDevTools`), Fast startup (`fastStartup`)
 - Tap **Reset defaults** to clear custom overrides back to patch defaults, or **Apply & reload** (`window.location.reload()`) so cached screens and React state immediately reflect toggled settings.
@@ -44,12 +44,12 @@ At build time, `jsChunkWorkspacePatch` injects a single cached observable runtim
 - **`__w3sAkira.sub(fn)` / `__w3sAkira.snap()`** — React `useSyncExternalStore`-compliant subscription and referentially stable snapshot used by the Settings modal.
 - **`__w3sAkira.s(next)` / `__w3sAkira.r()`** — Updates memory cache, writes JSON to `localStorage`, and notifies subscribers.
 
-`AkiraPatchesSettingsPatch` also appends `"w3s-akira-patches"` to both `performLogout` (`LOGOUT_PRESERVE_ARRAY_REGEX`) and sign-in logout cleanup (`SIGNIN_LOGOUT_FILTER_REGEX`) so settings persist across sign-out and account switching.
+`JsChunkWorkspace` also appends `"w3s-akira-patches"` (plus any additional keys registered via `registerPreservedStorageKey`, such as `"w3s-duel-music-muted"`) to both `performLogout` (`LOGOUT_PRESERVE_ARRAY_REGEX`) and sign-in logout cleanup (`SIGNIN_LOGOUT_FILTER_REGEX`) automatically whenever runtime toggles or preserved keys are registered, so user preferences persist across sign-out and account switching even if `Akira patches menu` itself is unchecked at build time.
 
 ## How It Works
 
-1. Each JS patch registers its declarative `ChunkRule`s and `AkiraToggleSpec` into `JsChunkWorkspace` during `execute {}`.
-2. In `jsChunkWorkspacePatch.finalize {}` (which Morphe executes last, in reverse execution order), `JsChunkEngine` reads all `assets/public/_next/static/chunks/*.js` files in a **single pass**, prepends `AkiraRuntime.bootstrapScript(startEnabled)` to `turbopack-*.js`, runs all registered rules with strict hit-count assertions, and invokes the Settings modal post-processor with the exact registered `AkiraToggleSpec` list.
+1. `JsChunkWorkspace` maintains a synchronized process-wide session across Morphe's isolated patcher JVM process (safe across coroutine dispatcher thread hops between `execute {}` and `finalize {}`). Each JS patch registers its declarative `ChunkRule`s, `AkiraToggleSpec`, pre-React bootstrap snippets (`registerBootstrapSnippet`), and preserved storage keys (`registerPreservedStorageKey`) during `execute {}`.
+2. In `jsChunkWorkspacePatch.finalize {}` (which Morphe executes last, in reverse execution order), `JsChunkEngine` reads all `assets/public/_next/static/chunks/*.js` files in a **single pass**, prepends `AkiraRuntime.bootstrapScript(startEnabled, snippets)` to `turbopack-*.js`, runs all registered rules with strict hit-count assertions and candidate chunk diagnostics, and invokes the Settings modal post-processor with the exact registered `AkiraToggleSpec` list.
 3. The post-processor locates the Profile Settings chunk (`1b17b77b40879706.js` on `1.0.11`, `984f4c4ffdf78e37.js` on `1.0.8`), binds the Settings component to `globalThis.__w3sAkira` via `useSyncExternalStore`, injects the `"Akira patches"` row below **Billing**, and renders the categorized `FullPageModal`.
 
 ## Build-Time-Only Patches

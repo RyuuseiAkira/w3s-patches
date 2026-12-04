@@ -29,8 +29,13 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 | **Copy code button** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [copy-code-button.md](copy-code-button.md) |
 | **Quiz study helper** | Learning | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [quiz-study-helper.md](quiz-study-helper.md) |
 | **Bypass forced updates** | System | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [bypass-forced-updates.md](bypass-forced-updates.md) |
-| **Disable tracking and analytics** | Privacy | On (`true`) | Build-time only *(options: `disableMetaSdk`, `disableRevenueCatTelemetry`)* | Enabled | `pairipLicenseBypassPatch` | [disable-telemetry.md](disable-telemetry.md) |
+| **Disable tracking and analytics** | Privacy | On (`true`) | Build-time only *(options: `disableMetaSdk`, `disableRevenueCatTelemetry`, `disableGoogleTagManager`)* | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [disable-telemetry.md](disable-telemetry.md) |
 | **Hide upgrade prompts** | Interface | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [hide-upgrade-prompts.md](hide-upgrade-prompts.md) |
+| **AMOLED dark theme** | Interface | Off (`false`) | Settings → Akira patches *(live)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [amoled-dark-theme.md](amoled-dark-theme.md) |
+| **Enable pinch-to-zoom** | Interface | Off (`false`) | Settings → Akira patches *(live)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [enable-pinch-to-zoom.md](enable-pinch-to-zoom.md) |
+| **Instant dialogue** | Interface | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [instant-dialogue.md](instant-dialogue.md) |
+| **Customize navigation bar** | Interface | Off (`false`) | Settings → Akira patches *(options: `hideClashAndQuests`, `hideLeaderboard`, `hideCertificates`)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [customize-navigation-bar.md](customize-navigation-bar.md) |
+| **Mute Code Duel music** | Interface | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [mute-duel-music.md](mute-duel-music.md) |
 | **Skip onboarding tours** | Interface | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [skip-onboarding-tours.md](skip-onboarding-tours.md) |
 | **Unlock Lynx Advent calendar** | Interface | Off (`false`) | Settings → Akira patches *(1.0.11+)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [unlock-advent-calendar.md](unlock-advent-calendar.md) |
 | **Enable developer tools** | System | Off (`false`) | Settings → Akira patches *(screens)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [enable-developer-tools.md](enable-developer-tools.md) |
@@ -48,8 +53,13 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 - **[Copy code button](copy-code-button.md)** — One-tap `COPY` / `COPIED` button in lesson and quiz code block headers.
 - **[Quiz study helper](quiz-study-helper.md)** — Pre-submit **Fill answer** + **Learn why** controls and post-submit **Show answer** across all 5 quiz question types (`default = false`).
 - **[Bypass forced updates](bypass-forced-updates.md)** — Neutralizes remote `minimumClientBuild` blocking in `W3SAppUpdateProvider` and Play in-app review prompts.
-- **[Disable tracking and analytics](disable-telemetry.md)** — Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer collection, and RevenueCat diagnostic/event uploads.
+- **[Disable tracking and analytics](disable-telemetry.md)** — Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer collection, RevenueCat diagnostic/event uploads, and WebView Google Tag Manager.
 - **[Hide upgrade prompts](hide-upgrade-prompts.md)** — Removes free-user upsell banners on `/streak`, `/duel`, `/daily-quests`, and the Settings Billing row.
+- **[AMOLED dark theme](amoled-dark-theme.md)** — True `#000000` OLED dark-mode palette override + Capacitor `StatusBar` sync (`default = false`).
+- **[Enable pinch-to-zoom](enable-pinch-to-zoom.md)** — Capacitor WebView `zoomEnabled` + dynamic `<meta name="viewport">` unlock (`default = false`).
+- **[Instant dialogue](instant-dialogue.md)** — Skips character-by-character typing delay in Lynx and lesson speech bubbles (`default = false`).
+- **[Customize navigation bar](customize-navigation-bar.md)** — Hides selected competitive/promotional tabs across `AppTabBar` and `SideNav` (`default = false`).
+- **[Mute Code Duel music](mute-duel-music.md)** — Defaults Code Duel background music to muted while preserving explicit in-game toggles across sign-out (`default = false`).
 - **[Skip onboarding tours](skip-onboarding-tours.md)** — Suppresses Home/Advent spotlight tours, map chest popups, and the Code Duel battle intro modal (`default = false`).
 - **[Unlock Lynx Advent calendar](unlock-advent-calendar.md)** — Unlocks the 24-door `/advent` tab year-round, unfreezes missed past doors, unlocks future doors, and enables `w3s-advent-dev-date` on `1.0.11+` (`default = false`).
 - **[Enable developer tools](enable-developer-tools.md)** — Exposes built-in `/billing-debug` and `/devconsole` tools in Settings and enables Android WebView remote debugging (`chrome://inspect`).
