@@ -3,7 +3,7 @@
 ## Internal Pairip License Check Bypass
 
 - **Dependency name:** `pairipLicenseBypassPatch` (internal, unnamed — hidden from user selection UI)
-- **Attached to:** All 14 user-facing patches
+- **Attached to:** All user-facing patches
 - **Sources:**
   - [`PairipLicenseBypassPatch.kt`](../patches/src/main/kotlin/app/w3s/patches/w3schools/misc/pairip/PairipLicenseBypassPatch.kt)
   - [`Fingerprints.kt`](../patches/src/main/kotlin/app/w3s/patches/w3schools/misc/pairip/Fingerprints.kt)
@@ -34,9 +34,14 @@ These patches modify only code and assets executed on-device. Features validated
 | Quiz pre-submit **Fill answer** / **Learn why** & all-type **Show answer** | Client-side JS chunk | **Unlocked** (`Quiz study helper`, optional) |
 | `minimumClientBuild` update lockout & Play review prompts | Client-side JS chunk | **Bypassed** (`Bypass forced updates`) |
 | Streak, Code Duel, Daily Quests & Settings Billing upsells | Client-side JS chunks | **Hidden** (`Hide upgrade prompts`) |
+| True `#000000` AMOLED dark palette & status bar color | CSS chunks + Turbopack bootstrap + JS | **Unlocked** (`AMOLED dark theme`, optional) |
+| Two-finger WebView pinch-to-zoom | `capacitor.config.json` + viewport meta | **Unlocked** (`Enable pinch-to-zoom`, optional) |
+| Instant Lynx & lesson speech bubble rendering | Client-side JS chunk | **Unlocked** (`Instant dialogue`, optional) |
+| Focus navigation bar (`AppTabBar` & `SideNav`) | Client-side JS chunks | **Customizable** (`Customize navigation bar`, optional) |
+| Default-muted Code Duel background music | Client-side JS chunk | **Muted by default** (`Mute Code Duel music`, optional) |
 | Home/Advent spotlight tours, chest popups & Duel intro modal | Client-side JS chunks | **Skipped** (`Skip onboarding tours`, optional) |
 | Lynx Advent Calendar tab & all 24 doors (`1.0.11+`) | Client-side JS chunks | **Unlocked & unfrozen** (`Unlock Lynx Advent calendar`, optional) |
-| Meta AppEvents, AAID, AdServices, RC diagnostics | Android DEX / XML / Manifest | **Disabled** (`Disable tracking and analytics`, configurable options) |
+| Meta AppEvents, AAID, AdServices, RC diagnostics & WebView GTM | Android DEX / XML / Manifest / JS | **Disabled** (`Disable tracking and analytics`, configurable options) |
 | Startup `mobile-app-config` cold-start network block | Client-side JS chunk | **Stale-while-revalidate** (`Fast startup`, optional) |
 | Startup push prompt, FCM token upload & local reminder nags | Client-side JS chunks | **Disabled** (`Disable push notification prompts`, optional) |
 | Google Sign-In on re-signed APK | Android DEX / Manifest | **Supported** via `MicroG-RE support` (optional, configurable vendor) |
