@@ -7,6 +7,10 @@ on:
       - main
       - dev
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Release
@@ -27,6 +31,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: 'gradle'
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -36,6 +41,40 @@ jobs:
 
       - name: Install dependencies
         run: npm install
+
+      # Heal any half-published tag whose channel note push failed transiently on a prior run,
+      # preventing semantic-release from re-attempting the same version tag.
+      - name: Verify & repair semantic-release tag notes
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git fetch origin --tags "+refs/notes/*:refs/notes/*"
+          if [ "$BRANCH" = "dev" ]; then
+            LATEST_TAG=$(git tag --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$' | head -n 1 || true)
+            NOTE_JSON='{"channels":["dev"]}'
+          elif [ "$BRANCH" = "main" ]; then
+            LATEST_TAG=$(git tag --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
+            NOTE_JSON='{"channels":[null]}'
+          else
+            exit 0
+          fi
+
+          if [ -n "$LATEST_TAG" ]; then
+            NOTE_REF="refs/notes/semantic-release-${LATEST_TAG}"
+            if ! git show-ref --verify --quiet "$NOTE_REF"; then
+              echo "Repairing missing channel note $NOTE_REF on $LATEST_TAG"
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              printf '%s' "$NOTE_JSON" | git notes --ref="$NOTE_REF" add -f -F - "$LATEST_TAG"
+              for attempt in 1 2 3; do
+                if git push origin "$NOTE_REF"; then
+                  break
+                fi
+                echo "Retry $attempt pushing $NOTE_REF..."
+                sleep 3
+              done
+            fi
+          fi
 
       # Semantic release runs its own Gradle build command.
       # Only dev and main branch will generate a release as specified by .releaserc

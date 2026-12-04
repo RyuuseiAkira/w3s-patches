@@ -358,7 +358,18 @@ def check_release_tags() -> list[str]:
                     print(f"  MISS malformed JSON in {note_ref}: {note_res.stdout.strip()!r}")
                     errors.append(f"Malformed channel note JSON in {note_ref}: {exc}")
         else:
-            print(f"  SKIP {note_ref} not fetched locally")
+            existing_notes = subprocess.run(
+                ["git", "-C", str(ROOT_DIR), "for-each-ref", "--format=%(refname)", "refs/notes/semantic-release-*"],
+                capture_output=True,
+                text=True,
+            ).stdout.splitlines()
+            if existing_notes:
+                print(f"  MISS {note_ref} missing for merged tag {latest_dev}")
+                errors.append(
+                    f"Missing channel note {note_ref} for {latest_dev} (semantic-release may collide with {latest_dev})"
+                )
+            else:
+                print(f"  SKIP {note_ref} not fetched locally")
 
     return errors
 
