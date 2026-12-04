@@ -38,7 +38,7 @@ private fun Fingerprint.stubReturnNull() {
 @Suppress("unused")
 val disableTelemetryPatch = patch(
     name = "Disable tracking and analytics",
-    description = "Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer harvesting, and RevenueCat diagnostic telemetry while preserving login and billing.",
+    description = "Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer harvesting, and RevenueCat diagnostic telemetry while preserving login and billing. Applied at APK build time (not runtime-toggleable).",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)

@@ -21,21 +21,23 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 
 ## Patch Matrix
 
-| Patch | Default | Availability | Dependency | Details |
-|---|---|---|---|---|
-| **Unlimited energy** | On (`true`) | Enabled | `pairipLicenseBypassPatch` | [unlimited-energy.md](unlimited-energy.md) |
-| **Unlock curriculum map** | On (`true`) | Enabled | `pairipLicenseBypassPatch` | [unlock-curriculum-map.md](unlock-curriculum-map.md) |
-| **Bypass forced updates** | On (`true`) | Enabled | `pairipLicenseBypassPatch` | [bypass-forced-updates.md](bypass-forced-updates.md) |
-| **Disable tracking and analytics** | On (`true`) | Enabled | `pairipLicenseBypassPatch` | [disable-telemetry.md](disable-telemetry.md) |
-| **Hide upgrade prompts** | On (`true`) | Enabled | `pairipLicenseBypassPatch` | [hide-upgrade-prompts.md](hide-upgrade-prompts.md) |
-| **Enable developer tools** | Off (`false`) | Disabled by default | `pairipLicenseBypassPatch` | [enable-developer-tools.md](enable-developer-tools.md) |
-| **Fast startup** | Off (`false`) | Disabled by default | `pairipLicenseBypassPatch` | [fast-startup.md](fast-startup.md) |
-| **Disable push notification prompts** | Off (`false`) | Disabled by default | `pairipLicenseBypassPatch` | [disable-push-prompts.md](disable-push-prompts.md) |
-| **MicroG-RE support** | Off (`false`) | `DISABLED` (Standard / Shizuku), `UNAVAILABLE` (Mount) | `pairipLicenseBypassPatch` | [microg-re-support.md](microg-re-support.md) |
-| *Pairip license bypass* (internal) | Automatic | Shared dependency | — | [pairip-and-limitations.md](pairip-and-limitations.md) |
+| Patch | Default | Runtime toggle | Availability | Dependency | Details |
+|---|---|---|---|---|---|
+| **Akira patches menu** | On (`true`) | In-app Settings UI | Enabled | `pairipLicenseBypassPatch` | [akira-patches-menu.md](akira-patches-menu.md) |
+| **Unlimited energy** | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch` | [unlimited-energy.md](unlimited-energy.md) |
+| **Unlock curriculum map** | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch` | [unlock-curriculum-map.md](unlock-curriculum-map.md) |
+| **Bypass forced updates** | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch` | [bypass-forced-updates.md](bypass-forced-updates.md) |
+| **Disable tracking and analytics** | On (`true`) | Build-time only | Enabled | `pairipLicenseBypassPatch` | [disable-telemetry.md](disable-telemetry.md) |
+| **Hide upgrade prompts** | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch` | [hide-upgrade-prompts.md](hide-upgrade-prompts.md) |
+| **Enable developer tools** | Off (`false`) | Settings → Akira patches *(screens)* | Disabled by default | `pairipLicenseBypassPatch` | [enable-developer-tools.md](enable-developer-tools.md) |
+| **Fast startup** | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch` | [fast-startup.md](fast-startup.md) |
+| **Disable push notification prompts** | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch` | [disable-push-prompts.md](disable-push-prompts.md) |
+| **MicroG-RE support** | Off (`false`) | Build-time only | `DISABLED` (Standard / Shizuku), `UNAVAILABLE` (Mount) | `pairipLicenseBypassPatch` | [microg-re-support.md](microg-re-support.md) |
+| *Pairip license bypass* (internal) | Automatic | Build-time only | Shared dependency | — | [pairip-and-limitations.md](pairip-and-limitations.md) |
 
 ## Guides
 
+- **[Akira patches menu](akira-patches-menu.md)** — Native-styled **Profile → Settings → Akira patches** modal with master and per-patch runtime switches.
 - **[Unlimited energy](unlimited-energy.md)** — `user-energy` JS stubs plus unlimited infinity UI across `/energy`, top bar, curriculum header, and profile.
 - **[Unlock curriculum map](unlock-curriculum-map.md)** — `resolveCurriculumAvailability` unlock for lessons, chapter exercises, checkpoints, and milestones, plus removal of `/course-overview` unlock upsells.
 - **[Bypass forced updates](bypass-forced-updates.md)** — Neutralizes remote `minimumClientBuild` blocking in `W3SAppUpdateProvider` and Play in-app review prompts.

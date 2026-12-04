@@ -21,7 +21,7 @@ import app.w3s.patches.w3schools.shared.Constants.W3S_SIGNATURE_SHA1
 val microGRESupportPatch = patch(
     name = "MicroG-RE support",
     description = "Redirects Google Play Services and Credential Manager to MicroG-RE (app.revanced.android.gms) " +
-        "with package and signature spoofing so Google Sign-In works on re-signed builds.",
+        "with package and signature spoofing so Google Sign-In works on re-signed builds. Applied at APK build time (not runtime-toggleable).",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)

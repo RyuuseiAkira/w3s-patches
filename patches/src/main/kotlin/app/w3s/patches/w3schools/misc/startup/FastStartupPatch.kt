@@ -6,6 +6,7 @@ import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
+import app.w3s.patches.w3schools.shared.AkiraRuntime
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
 
 private const val CHUNKS_PREFIX = "assets/public/_next/static/chunks/"
@@ -22,7 +23,7 @@ private val CONFIG_INIT_REGEX = Regex(
 @Suppress("unused")
 val fastStartupPatch = patch(
     name = "Fast startup",
-    description = "Boots immediately from cached app config and refreshes in the background instead of blocking cold startup on network. Trade-off: remote config changes apply on the next launch.",
+    description = "Boots immediately from cached app config and refreshes in the background instead of blocking cold startup on network. Trade-off: remote config changes apply on the next launch. Can be toggled on/off in Settings -> Akira patches.",
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
@@ -31,6 +32,7 @@ val fastStartupPatch = patch(
 
     execute {
         val chunkEntries = listApkEntries(CHUNKS_PREFIX).filter { it.endsWith(".js") }
+        val enabledCheck = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_FAST_STARTUP)
         var patchedCount = 0
 
         for (entry in chunkEntries) {
@@ -48,9 +50,10 @@ val fastStartupPatch = patch(
                 val loadCacheFn = match.groupValues[7]
 
                 val replacement = "async function $initFn(){" +
-                    "let $baseVar=await $loadBaseFn(),$cacheVar=await $loadCacheFn();" +
-                    "if($cacheVar)return $fetchApiFn($baseVar),$cacheVar;" +
-                    "let $apiVar=await $fetchApiFn($baseVar);return $apiVar||$baseVar}"
+                    "let $baseVar=await $loadBaseFn();" +
+                    "if($enabledCheck){let $cacheVar=await $loadCacheFn();if($cacheVar)return $fetchApiFn($baseVar),$cacheVar}" +
+                    "let $apiVar=await $fetchApiFn($baseVar);if($apiVar)return $apiVar;" +
+                    "let $cacheVar=await $loadCacheFn();return $cacheVar||$baseVar}"
 
                 file.writeText(content.replaceRange(match.range, replacement))
                 patchedCount++

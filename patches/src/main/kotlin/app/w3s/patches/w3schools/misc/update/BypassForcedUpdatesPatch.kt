@@ -6,23 +6,24 @@ import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
+import app.w3s.patches.w3schools.shared.AkiraRuntime
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
 
 private const val CHUNKS_PREFIX = "assets/public/_next/static/chunks/"
 private const val IDENT = """[A-Za-z_${'$'}][\w${'$'}]*"""
 
 private val MIN_CLIENT_BUILD_GATE_REGEX = Regex(
-    """!$IDENT\.bypass&&($IDENT\.Capacitor\.isNativePlatform\(\)&&$IDENT\?\.currentBuild&&$IDENT\.versionConfig\?\.minimumClientBuild)""",
+    """(!$IDENT\.bypass)&&($IDENT\.Capacitor\.isNativePlatform\(\)&&$IDENT\?\.currentBuild&&$IDENT\.versionConfig\?\.minimumClientBuild)""",
 )
 
 private val IN_APP_REVIEW_PREPARE_REGEX = Regex(
-    """(async function $IDENT\($IDENT,$IDENT\)\{if\()(?:$IDENT|\(0,$IDENT\.$IDENT\))\(\)&&(!$IDENT\)try\{let $IDENT=await $IDENT\()""",
+    """(async function $IDENT\($IDENT,$IDENT\)\{if\()((?:$IDENT|\(0,$IDENT\.$IDENT\))\(\)&&!$IDENT\)try\{let $IDENT=await $IDENT\()""",
 )
 
 @Suppress("unused")
 val bypassForcedUpdatesPatch = patch(
     name = "Bypass forced updates",
-    description = "Prevents remote minimumClientBuild version lockouts and disables Play in-app review prompts on sideloaded builds.",
+    description = "Prevents remote minimumClientBuild version lockouts and disables Play in-app review prompts on sideloaded builds. Can be toggled on/off in Settings -> Akira patches.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
@@ -31,6 +32,7 @@ val bypassForcedUpdatesPatch = patch(
 
     execute {
         val chunkEntries = listApkEntries(CHUNKS_PREFIX).filter { it.endsWith(".js") }
+        val enabledCheck = AkiraRuntime.enabledExpr(AkiraRuntime.KEY_BYPASS_FORCED_UPDATES)
         var patchedUpdateGate = 0
 
         for (entry in chunkEntries) {
@@ -40,7 +42,10 @@ val bypassForcedUpdatesPatch = patch(
 
             if (content.contains("W3SAppUpdateProvider")) {
                 MIN_CLIENT_BUILD_GATE_REGEX.find(content)?.let { gateMatch ->
-                    content = content.replaceRange(gateMatch.range, "!1&&${gateMatch.groupValues[1]}")
+                    content = content.replaceRange(
+                        gateMatch.range,
+                        "!$enabledCheck&&${gateMatch.groupValues[1]}&&${gateMatch.groupValues[2]}",
+                    )
                     patchedUpdateGate++
                     changed = true
                 }
@@ -50,7 +55,7 @@ val bypassForcedUpdatesPatch = patch(
                 IN_APP_REVIEW_PREPARE_REGEX.find(content)?.let { reviewMatch ->
                     content = content.replaceRange(
                         reviewMatch.range,
-                        "${reviewMatch.groupValues[1]}!1&&${reviewMatch.groupValues[2]}",
+                        "${reviewMatch.groupValues[1]}!$enabledCheck&&${reviewMatch.groupValues[2]}",
                     )
                     changed = true
                 }

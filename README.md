@@ -16,6 +16,7 @@ For Google Sign-In, install [**MicroG-RE**](https://github.com/MorpheApp/MicroG-
 (`app.revanced.android.gms`) and add your Google account there before signing in.
 
 > GPLv3 · Not affiliated with W3Schools. Targets the W3Schools versions in the patch list below.
+> *Akira patches menu* adds an in-app **Settings → Akira patches** screen to toggle installed JS patches on/off at runtime (APK-level patches like *Disable tracking and analytics* and *MicroG-RE support* are build-time only).
 > *MicroG-RE support* (Google Sign-In on re-signed builds), *Enable developer tools* (`/billing-debug`, `/devconsole`, and `chrome://inspect`), *Fast startup*, and *Disable push notification prompts* are **off by default**.
 > Chapter lessons and exercises are unlocked via *Unlock curriculum map* and *Unlimited energy*, and all patches include an internal Pairip license check bypass so sideloaded builds start cleanly.
 > Server-enforced features (Code Duel daily cap, Full Access, certification exams, avatar asset claims, backend League XP boost, and the static Daily Quests placeholder UI) remain controlled by W3Schools' servers.
@@ -52,6 +53,7 @@ For Google Sign-In, install [**MicroG-RE**](https://github.com/MorpheApp/MicroG-
 
 Technical notes, bytecode hooks, regex targets, and client/server scope live in [`docs/`](docs/README.md):
 
+- [Akira patches menu](docs/akira-patches-menu.md)
 - [Unlimited energy](docs/unlimited-energy.md)
 - [Unlock curriculum map](docs/unlock-curriculum-map.md)
 - [Bypass forced updates](docs/bypass-forced-updates.md)
