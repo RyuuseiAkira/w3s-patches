@@ -1,3 +1,9 @@
+## [1.3.0-dev.8](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.7...v1.3.0-dev.8) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* guard release workflow against concurrent runs and missing tag notes ([ee30a1b](https://github.com/RyuuseiAkira/w3s-patches/commit/ee30a1b3814301762da276bcc2c910ae651beb41))
+
 ## [1.3.0-dev.7](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.6...v1.3.0-dev.7) (2026-12-04)
 
 ### ✨ New Features
