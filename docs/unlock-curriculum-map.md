@@ -12,8 +12,8 @@ Unlocks sequential lessons, checkpoints, and milestones across the W3Schools cur
 ## How It Works
 
 1. Enumerates `.js` files under `assets/public/_next/static/chunks/` via `listApkEntries`.
-2. Selects chunks referencing `resolveCurriculumAvailability` and matches `AVAILABILITY_REGEX`, rewriting `if(!<enforceLockParam>)` to `if(!0)` so every node resolves with `isLocked: () => false` and `isAccessible: () => true`.
-3. In the chunk containing `"UNLOCK ALL ACTIVITIES"` (`/course-overview`), matches `OVERVIEW_UPSELL_REGEX` and disables the free-user upsell button guard (`!1&&(0,t.jsx)(I,{})`) while leaving `/course-overview` progress intact.
+2. Selects chunks referencing `resolveCurriculumAvailability` and matches `AVAILABILITY_REGEX`, rewriting `if(!<enforceLockParam>)` to `if(__w3sAkira("unlockCurriculum",!0)||!<enforceLockParam>)` so every node resolves with `isLocked: () => false` and `isAccessible: () => true` when enabled (and falls back to stock progression when toggled off in **Settings → Akira patches**).
+3. In the chunk containing `"UNLOCK ALL ACTIVITIES"` (`/course-overview`), matches `OVERVIEW_UPSELL_REGEX` and gates the free-user upsell button on `!__w3sAkira("unlockCurriculum",!0)&&<showUpsell>` while leaving `/course-overview` progress intact.
 
 ## Error Handling & Version Resilience
 

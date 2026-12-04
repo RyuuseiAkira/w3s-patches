@@ -22,9 +22,9 @@ Inside **Akira patches**, users can:
   - **Developer tools** (`enableDevTools` — toggles `/billing-debug` and `/devconsole` in Settings; WebView `chrome://inspect` remains enabled at the APK level)
   - **Fast startup** (`fastStartup`)
   - **Disable push prompts** (`disablePushPrompts`)
-- Tap **Apply & reload** (`window.location.reload()`) so cached screens and React state immediately reflect toggled settings.
+- Tap **Reset defaults** to clear custom overrides back to patch defaults, or **Apply & reload** (`window.location.reload()`) so cached screens and React state immediately reflect toggled settings.
 
-## Runtime Storage Schema
+## Runtime Storage Schema & Logout Persistence
 
 All runtime toggle flags are stored in `window.localStorage["w3s-akira-patches"]` as JSON, e.g.:
 
@@ -37,6 +37,8 @@ All runtime toggle flags are stored in `window.localStorage["w3s-akira-patches"]
 ```
 
 Every runtime-toggleable JS patch reads its flag through `globalThis.__w3sAkira(key, true)`. Missing keys default to enabled (`true`) so stock behavior after patching is unchanged until toggled off.
+
+`AkiraPatchesSettingsPatch` also appends `"w3s-akira-patches"` to both `performLogout` (`LOGOUT_PRESERVE_ARRAY_REGEX`) and sign-in logout cleanup (`SIGNIN_LOGOUT_FILTER_REGEX`) so settings persist across sign-out and account switching.
 
 ## How It Works
 

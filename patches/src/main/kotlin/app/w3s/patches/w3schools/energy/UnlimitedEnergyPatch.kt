@@ -7,10 +7,10 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
 import app.w3s.patches.w3schools.shared.AkiraRuntime
+import app.w3s.patches.w3schools.shared.Constants.CATEGORY_LEARNING
+import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
-
-private const val CHUNKS_PREFIX = "assets/public/_next/static/chunks/"
-private const val IDENT = """[A-Za-z_${'$'}][\w${'$'}]*"""
+import app.w3s.patches.w3schools.shared.Constants.IDENT
 
 private val GET_ENERGY_REGEX = Regex(
     """(async function $IDENT\(\)\{)(return ($IDENT)\($IDENT\(\(await \(0,$IDENT\.apiRequest\)\($IDENT\(\)\)\)\.userEnergy\)\)\})""",
@@ -55,6 +55,7 @@ val unlimitedEnergyPatch = patch(
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
+    category(CATEGORY_LEARNING)
 
     dependsOn(pairipLicenseBypassPatch)
 

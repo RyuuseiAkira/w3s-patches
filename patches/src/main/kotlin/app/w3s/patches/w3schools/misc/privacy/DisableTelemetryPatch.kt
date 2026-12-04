@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXml
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
+import app.w3s.patches.w3schools.shared.Constants.CATEGORY_PRIVACY
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
 
 private const val AD_SERVICES_CONFIG_PATH = "res/xml/ad_services_config.xml"
@@ -42,6 +43,7 @@ val disableTelemetryPatch = patch(
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
+    category(CATEGORY_PRIVACY)
 
     dependsOn(pairipLicenseBypassPatch)
 

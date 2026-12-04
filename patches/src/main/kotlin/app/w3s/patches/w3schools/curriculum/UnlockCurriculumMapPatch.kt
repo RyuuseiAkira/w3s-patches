@@ -7,10 +7,10 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
 import app.w3s.patches.w3schools.shared.AkiraRuntime
+import app.w3s.patches.w3schools.shared.Constants.CATEGORY_LEARNING
+import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
-
-private const val CHUNKS_PREFIX = "assets/public/_next/static/chunks/"
-private const val IDENT = """[A-Za-z_${'$'}][\w${'$'}]*"""
+import app.w3s.patches.w3schools.shared.Constants.IDENT
 
 private val AVAILABILITY_REGEX = Regex(
     """(function $IDENT\($IDENT,$IDENT,($IDENT)\)\{let $IDENT=Math\.max\(0,Math\.floor\($IDENT\)\);if\()!\2(\)return\{sequentialBoundaryIndex:$IDENT,bonusUnlockedIndex:null,isLocked:\(\)=>!1,isAccessible:\(\)=>!0\})""",
@@ -27,6 +27,7 @@ val unlockCurriculumMapPatch = patch(
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
+    category(CATEGORY_LEARNING)
 
     dependsOn(pairipLicenseBypassPatch)
 

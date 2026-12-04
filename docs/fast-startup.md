@@ -15,7 +15,7 @@ Switches `W3SConfigProvider` cold-start initialization to stale-while-revalidate
 
 1. Scans `assets/public/_next/static/chunks/*.js` for `"Fetching initial W3SConfig"`.
 2. Matches `CONFIG_INIT_REGEX` on the config bootstrapper function (`E()`).
-3. Rewrites it to read the cached `w3s-mobile-app-config` snapshot alongside base config first; on cache hit, triggers the error-catching API refresh in the background and returns the cached config immediately.
+3. Rewrites it to check `if(__w3sAkira("fastStartup",!0))` first — on cache hit, triggers the error-catching API refresh in the background and returns the cached config immediately; when toggled off in **Settings → Akira patches**, falls through to stock network-first startup.
 
 ## Error Handling
 

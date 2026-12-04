@@ -14,12 +14,12 @@ Bypasses client-side energy consumption in the bundled Next.js frontend, always 
 ### 1. API Module Stubs (`/competency-api/user-energy`)
 
 1. Enumerates `.js` files under `assets/public/_next/static/chunks/` via `listApkEntries`.
-2. Selects the chunk containing `/competency-api/user-energy` and matches `ENERGY_FUNCTIONS_REGEX` (`getEnergy` and `consumeEnergy`).
-3. Rewrites both functions so neither calls `/competency-api/user-energy` or `POST .../decrement`, returning a full `3/3` snapshot via the bundle's existing snapshot converter (`toSnapshotFn({totalEnergy:3,currentEnergy:3,nextRechargeAt:null,rechargeIntervalMinutes:480})`) and `{success:!0,snapshot:...}`.
+2. Selects the chunk containing `/competency-api/user-energy` and independently matches `GET_ENERGY_REGEX` and `CONSUME_ENERGY_REGEX`.
+3. Prepends `if(__w3sAkira("unlimitedEnergy",!0))return ...;` before each original body so when enabled neither calls `/competency-api/user-energy` or `POST .../decrement` (returning a full `3/3` snapshot via `toSnapshotFn`), while toggling off in **Settings → Akira patches** restores live stock energy behavior.
 
 ### 2. Unlimited Energy UI Surfaces
 
-Without changing global `isFreeUser` (which would cause unrelated server-gated UI like Code Duel or League boosts to misreport free accounts as paid), the patch updates each energy UI widget directly:
+Without changing global `isFreeUser` (which would cause unrelated server-gated UI like Code Duel or League boosts to misreport free accounts as paid), the patch wraps each energy UI widget with `__w3sAkira("unlimitedEnergy",!0)` (falling back to stock UI when toggled off):
 
 - **`/energy` page (`ENERGY_PAGE_REGEX`):** Forces the `/energy` route component (`Get unlimited energy!` chunk) to take the unlimited infinity view (`You have unlimited energy`) with polling disabled.
 - **`AppTopBar` (`TOPBAR_ENERGY_REGEX`):** Replaces numeric `currentEnergy` / loading skeleton with `BatteryIcon` + `InfinityIcon`.

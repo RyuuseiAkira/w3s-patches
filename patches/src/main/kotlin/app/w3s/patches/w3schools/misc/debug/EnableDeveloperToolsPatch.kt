@@ -8,10 +8,10 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
 import app.w3s.patches.w3schools.shared.AkiraRuntime
+import app.w3s.patches.w3schools.shared.Constants.CATEGORY_SYSTEM
+import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
-
-private const val CHUNKS_PREFIX = "assets/public/_next/static/chunks/"
-private const val IDENT = """[A-Za-z_${'$'}][\w${'$'}]*"""
+import app.w3s.patches.w3schools.shared.Constants.IDENT
 
 private val DEBUG_TOOLS_ENV_REGEX = Regex(
     """function ($IDENT)\(($IDENT)\)\{return((?:"develop"===\2|\2==="develop")\|\|(?:"staging"===\2|\2==="staging")|(?:"staging"===\2|\2==="staging")\|\|(?:"develop"===\2|\2==="develop"))\}""",
@@ -24,6 +24,7 @@ val enableDeveloperToolsPatch = patch(
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
+    category(CATEGORY_SYSTEM)
 
     dependsOn(pairipLicenseBypassPatch)
 

@@ -84,11 +84,23 @@ def akira_enabled_expr(key: str, default_enabled: bool = True) -> str:
     )
 
 
-def load_kotlin_regexes(rel_path: str) -> dict[str, re.Pattern[str]]:
+CONSTANTS_KT = "patches/src/main/kotlin/app/w3s/patches/w3schools/shared/Constants.kt"
+
+
+def load_shared_ident() -> str:
+    src = (ROOT_DIR / CONSTANTS_KT).read_text(encoding="utf-8")
+    q3 = '"""'
+    m = re.search(rf"const val IDENT = {q3}(.*){q3}", src)
+    if not m:
+        raise ValueError(f"Could not load IDENT from {CONSTANTS_KT}")
+    return m.group(1).replace("${'$'}", "$")
+
+
+def load_kotlin_regexes(rel_path: str, shared_ident: str) -> dict[str, re.Pattern[str]]:
     src = (ROOT_DIR / rel_path).read_text(encoding="utf-8")
     q3 = '"""'
     ident_match = re.search(rf"private const val IDENT = {q3}(.*){q3}", src)
-    ident = ident_match.group(1).replace("${'$'}", "$") if ident_match else None
+    ident = ident_match.group(1).replace("${'$'}", "$") if ident_match else shared_ident
     out: dict[str, re.Pattern[str]] = {}
     for m in re.finditer(r"private val (\w+) = Regex\(", src):
         rest = src[m.end() :]
@@ -269,7 +281,8 @@ def check_release_tags() -> list[str]:
 
 
 def verify(target_path: Path) -> int:
-    rx_by_patch = {name: load_kotlin_regexes(rel) for name, rel in JS_PATCH_FILES.items()}
+    shared_ident = load_shared_ident()
+    rx_by_patch = {name: load_kotlin_regexes(rel, shared_ident) for name, rel in JS_PATCH_FILES.items()}
     base_bytes = load_base_apk(target_path)
 
     hits: dict[str, list[str]] = {
@@ -444,11 +457,30 @@ def verify(target_path: Path) -> int:
         rx_ak = rx_by_patch["AkiraPatchesSettingsPatch.kt"]
         installed_keys = set()
         settings_name = None
-        for name, content in all_chunks.items():
+        for name, content in list(all_chunks.items()):
+            ak_changed = False
             if "__w3sAkira" in content:
                 for key, _, _ in AKIRA_TOGGLE_SPECS:
                     if f'"{key}"' in content:
                         installed_keys.add(key)
+            if "HAPTICS_ENABLED_PREFIX" in content and "localStorage.clear" in content:
+                ml1 = rx_ak["LOGOUT_PRESERVE_ARRAY_REGEX"].search(content)
+                if ml1:
+                    content = replace_match(content, ml1, f'{ml1.group(1)},"w3s-akira-patches"{ml1.group(2)}')
+                    hits["AkiraPatchesSettingsPatch.kt.LOGOUT_PRESERVE_ARRAY_REGEX"].append(name)
+                    ak_changed = True
+                ml2 = rx_ak["SIGNIN_LOGOUT_FILTER_REGEX"].search(content)
+                if ml2:
+                    content = replace_match(
+                        content,
+                        ml2,
+                        f'{ml2.group(1)}||{ml2.group(2)}==="w3s-akira-patches"{ml2.group(3)}',
+                    )
+                    hits["AkiraPatchesSettingsPatch.kt.SIGNIN_LOGOUT_FILTER_REGEX"].append(name)
+                    ak_changed = True
+            if ak_changed:
+                all_chunks[name] = content
+                patched_chunks[name] = content
             if (
                 settings_name is None
                 and "redirectWebToPathfinderBilling" in content
@@ -471,9 +503,10 @@ def verify(target_path: Path) -> int:
                 react_mod, haptics_mod = m_hd.group(3), m_hd.group(4)
                 state_code = (
                     f'let[__akiraOpen,__setAkiraOpen]=(0,{react_mod}.useState)(!1),'
+                    f'[__akiraDirty,__setAkiraDirty]=(0,{react_mod}.useState)(!1),'
                     f'[__akiraCfg,__setAkiraCfg]=(0,{react_mod}.useState)(()=>{{try{{return JSON.parse(localStorage.getItem("w3s-akira-patches")||"{{}}")}}catch{{return{{}}}}}}),'
                     f'__akiraMaster=!1!==__akiraCfg.__enabled,'
-                    f'__akiraSave=__next=>{{__setAkiraCfg(__next);try{{localStorage.setItem("w3s-akira-patches",JSON.stringify(__next))}}catch{{}}try{{(0,{haptics_mod}.getHapticsEnabled)()&&(0,{haptics_mod}.selectionHaptic)()}}catch{{}}}};'
+                    f'__akiraSave=__next=>{{__setAkiraCfg(__next),__setAkiraDirty(!0);try{{localStorage.setItem("w3s-akira-patches",JSON.stringify(__next))}}catch{{}}try{{(0,{haptics_mod}.getHapticsEnabled)()&&(0,{haptics_mod}.selectionHaptic)()}}catch{{}}}};'
                 )
                 content = replace_match(content, m_hd, f"{m_hd.group(1)}{state_code}{m_hd.group(2)}")
 
@@ -522,8 +555,11 @@ def verify(target_path: Path) -> int:
                     f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:__akiraMaster,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,__enabled:__v}}),ariaLabel:"Enable Akira patches"}})]}}),'
                     f'{items_render},'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-3 pt-2",children:['
-                    f'(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"APK-level patches (telemetry, MicroG-RE, Pairip) are applied at build time. Reload after toggling so cached screens update."}}),'
-                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>window.location.reload(),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-4 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-bg-card)]",children:"Apply & reload"}})]}})]}})}})}})}})'
+                    f'__akiraDirty&&(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs font-medium leading-5 text-[color:var(--base-text-primary)]",children:"Changes saved. Tap Apply & reload so cached screens update."}}),'
+                    f'(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"APK-level patches (telemetry, MicroG-RE, Pairip) are applied at build time. Settings persist across sign-out."}}),'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"grid w-full grid-cols-2 gap-3",children:['
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__akiraSave({{}}),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-text-primary)]",children:"Reset defaults"}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>window.location.reload(),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-bg-card)]",children:"Apply & reload"}})]}})]}})]}})}})}})}})'
                 )
                 content = replace_match(content, m_ft, f"{m_ft.group(1)}{modal_js}")
                 patched_chunks[settings_name] = content

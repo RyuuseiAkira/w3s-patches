@@ -13,6 +13,7 @@ import app.w3s.patches.w3schools.misc.gms.GmsConstants.GMS_CORE_PACKAGE_NAME
 import app.w3s.patches.w3schools.misc.gms.GmsConstants.GMS_CORE_VENDOR_GROUP_ID
 import app.w3s.patches.w3schools.misc.gms.GmsConstants.QUERIES_PACKAGES
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
+import app.w3s.patches.w3schools.shared.Constants.CATEGORY_INTEGRATIONS
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
 import app.w3s.patches.w3schools.shared.Constants.W3S_PACKAGE_NAME
 import app.w3s.patches.w3schools.shared.Constants.W3S_SIGNATURE_SHA1
@@ -25,6 +26,7 @@ val microGRESupportPatch = patch(
     default = false,
 ) {
     compatibleWith(COMPATIBILITY_W3SCHOOLS)
+    category(CATEGORY_INTEGRATIONS)
 
     availability { installer, _ ->
         when (installer) {

@@ -14,7 +14,7 @@ Prevents W3Schools' startup `useEffect` from requesting Android push notificatio
 ## How It Works
 
 1. Scans `assets/public/_next/static/chunks/*.js` for `"Requesting push notification permissions"`.
-2. Matches `PUSH_PERMISSION_EFFECT_REGEX` right at the start of the permission-request `useEffect` and replaces the conditional guard with an unconditional `return;`.
+2. Matches `PUSH_PERMISSION_EFFECT_REGEX` right at the start of the permission-request `useEffect` and prepends `if(__w3sAkira("disablePushPrompts",!0))return;` before the original guard (runtime-toggleable in **Settings → Akira patches**).
 
 ## Error Handling
 
