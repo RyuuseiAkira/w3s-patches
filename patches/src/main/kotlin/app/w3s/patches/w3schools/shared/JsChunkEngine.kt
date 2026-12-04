@@ -245,10 +245,11 @@ internal object JsChunkWorkspace {
 
     fun registerBootstrapSnippet(id: String, js: String) = synchronized(lock) {
         val active = currentLocked()
-        val prev = active.bootstrapSnippets.put(id, js)
-        if (prev != null && prev != js) {
+        val existing = active.bootstrapSnippets[id]
+        if (existing != null && existing != js) {
             throw PatchException("Conflicting bootstrap snippet ID '$id' registered.")
         }
+        active.bootstrapSnippets[id] = js
         active.needsRuntimeBootstrap = true
     }
 
