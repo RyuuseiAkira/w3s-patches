@@ -498,19 +498,19 @@ def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str], snippets: li
             "assert.strictEqual(b1.__w3sAkira.v('enablePinchZoom.maxScale', '5'), '5');"
             "assert.strictEqual(reads, 1, 'Expected single cached localStorage read');"
             "assert.strictEqual(classes.has('akira-amoled'), true);"
-            "assert.strictEqual(classes.has('akira-reduce-motion'), true);"
-            "assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, true);"
+            "assert.strictEqual(classes.has('akira-reduce-motion'), false);"
+            "assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, false);"
             "assert.strictEqual(b1.matchMedia('(prefers-color-scheme: dark)').matches, false);"
             "assert.strictEqual(meta.content.includes('maximum-scale=5'), true);"
             "const s1 = b1.__w3sAkira.snap();"
             "assert.strictEqual(b1.__w3sAkira.snap(), s1, 'snap() must be referentially stable');"
             "let notified = 0;"
             "const unsub = b1.__w3sAkira.sub(() => notified++);"
-            "b1.__w3sAkira.s({ unlimitedEnergy: false, unlockCurriculum: true, amoledDarkTheme: false, reduceMotion: false, 'enablePinchZoom.maxScale': '10' });"
+            "b1.__w3sAkira.s({ unlimitedEnergy: false, unlockCurriculum: true, amoledDarkTheme: false, reduceMotion: true, 'enablePinchZoom.maxScale': '10' });"
             "assert.strictEqual(notified, 1);"
             "assert.strictEqual(classes.has('akira-amoled'), false);"
-            "assert.strictEqual(classes.has('akira-reduce-motion'), false);"
-            "assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, false);"
+            "assert.strictEqual(classes.has('akira-reduce-motion'), true);"
+            "assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, true);"
             "assert.strictEqual(meta.content.includes('maximum-scale=10'), true);"
             "b1.__w3sAkira.s({ enablePinchZoom: false });"
             "assert.strictEqual(meta.content.includes('user-scalable=no'), true);"
@@ -1004,7 +1004,7 @@ def verify(target_path: Path) -> int:
 
             # InstantDialoguePatch
             rx_id = rx_by_patch["InstantDialoguePatch.kt"]
-            en_id = akira_enabled_expr("instantDialogue")
+            en_id = akira_enabled_expr("instantDialogue", default_enabled=False)
             if "TypewriterDialog" in content and "punctuationPauseMs" in content:
                 m_id = rx_id["TYPEWRITER_ENABLED_REGEX"].search(content)
                 if m_id:
@@ -1044,7 +1044,7 @@ def verify(target_path: Path) -> int:
 
             # MuteDuelMusicPatch
             rx_mm = rx_by_patch["MuteDuelMusicPatch.kt"]
-            en_mm = akira_enabled_expr("muteDuelMusic")
+            en_mm = akira_enabled_expr("muteDuelMusic", default_enabled=False)
             if "duelMusicMuted" in content and "STORAGE_KEYS" in content:
                 m_mm = rx_mm["DUEL_MUSIC_DEFAULT_REGEX"].search(content)
                 if m_mm:

@@ -140,6 +140,9 @@ class W3SchoolsPatchesTest {
                 }
             }
         }
+        assertFalse(REDUCE_MOTION_TOGGLE.defaultEnabled)
+        assertFalse(INSTANT_DIALOGUE_TOGGLE.defaultEnabled)
+        assertFalse(MUTE_DUEL_MUSIC_TOGGLE.defaultEnabled)
     }
 
     @Test

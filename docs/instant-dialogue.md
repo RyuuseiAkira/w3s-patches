@@ -3,7 +3,7 @@
 - **Patch name:** `Instant dialogue`
 - **Category:** `Interface`
 - **Default:** `false` (off by default)
-- **Runtime toggle:** Settings → Akira patches (`instantDialogue`, enabled by default when built into the APK)
+- **Runtime toggle:** Settings → Akira patches (`instantDialogue`, off by default in Settings)
 - **Dependencies:** `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch`
 - **Source:** [`InstantDialoguePatch.kt`](../patches/src/main/kotlin/app/w3s/patches/w3schools/misc/ui/InstantDialoguePatch.kt)
 

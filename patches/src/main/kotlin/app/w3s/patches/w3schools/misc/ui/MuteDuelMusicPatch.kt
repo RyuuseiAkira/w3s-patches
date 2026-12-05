@@ -23,7 +23,7 @@ internal val MUTE_DUEL_MUSIC_TOGGLE = AkiraToggleSpec(
     title = "Mute Code Duel music",
     description = "Start Code Duel background music muted by default",
     category = CATEGORY_INTERFACE,
-    defaultEnabled = true,
+    defaultEnabled = false,
 )
 
 internal fun muteDuelMusicRules(): List<ChunkRule> {

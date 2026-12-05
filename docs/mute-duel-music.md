@@ -3,7 +3,7 @@
 - **Patch name:** `Mute Code Duel music`
 - **Category:** `Interface`
 - **Default:** `false` (off by default)
-- **Runtime toggle:** Settings → Akira patches (`muteDuelMusic`, enabled by default when built into the APK)
+- **Runtime toggle:** Settings → Akira patches (`muteDuelMusic`, off by default in Settings)
 - **Dependencies:** `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch`
 - **Source:** [`MuteDuelMusicPatch.kt`](../patches/src/main/kotlin/app/w3s/patches/w3schools/misc/ui/MuteDuelMusicPatch.kt)
 

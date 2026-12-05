@@ -21,7 +21,7 @@ internal val INSTANT_DIALOGUE_TOGGLE = AkiraToggleSpec(
     title = "Instant dialogue",
     description = "Render Lynx and lesson speech bubbles immediately without typing delay",
     category = CATEGORY_INTERFACE,
-    defaultEnabled = true,
+    defaultEnabled = false,
 )
 
 internal fun instantDialogueRules(): List<ChunkRule> {

@@ -3,7 +3,7 @@
 - **Patch name:** `Reduce motion`
 - **Category:** `Interface`
 - **Default:** `false` (off by default)
-- **Runtime toggle:** Settings → Akira patches (`reduceMotion`, live-toggled without reload)
+- **Runtime toggle:** Settings → Akira patches (`reduceMotion`, off by default in Settings; live-toggled without reload)
 - **Dependencies:** `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch`
 - **Source:** [`ReduceMotionPatch.kt`](../patches/src/main/kotlin/app/w3s/patches/w3schools/misc/ui/ReduceMotionPatch.kt)
 
