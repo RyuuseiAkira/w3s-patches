@@ -35,8 +35,10 @@ JS_PATCH_FILES = {
     "JsChunkEngine.kt": "shared/JsChunkEngine.kt",
     "UnlimitedEnergyPatch.kt": "energy/UnlimitedEnergyPatch.kt",
     "UnlockCurriculumMapPatch.kt": "curriculum/UnlockCurriculumMapPatch.kt",
+    "RememberLessonPositionPatch.kt": "curriculum/RememberLessonPositionPatch.kt",
     "CopyCodeButtonPatch.kt": "learning/CopyCodeButtonPatch.kt",
     "QuizStudyHelperPatch.kt": "learning/QuizStudyHelperPatch.kt",
+    "SkipCompletionScreensPatch.kt": "learning/SkipCompletionScreensPatch.kt",
     "BypassForcedUpdatesPatch.kt": "misc/update/BypassForcedUpdatesPatch.kt",
     "DisableTelemetryPatch.kt": "misc/privacy/DisableTelemetryPatch.kt",
     "HideUpgradePromptsPatch.kt": "misc/ui/HideUpgradePromptsPatch.kt",
@@ -46,6 +48,7 @@ JS_PATCH_FILES = {
     "FastStartupPatch.kt": "misc/startup/FastStartupPatch.kt",
     "DisablePushPromptsPatch.kt": "misc/notifications/DisablePushPromptsPatch.kt",
     "AmoledDarkThemePatch.kt": "misc/theme/AmoledDarkThemePatch.kt",
+    "CustomTextSizePatch.kt": "misc/ui/CustomTextSizePatch.kt",
     "InstantDialoguePatch.kt": "misc/ui/InstantDialoguePatch.kt",
     "CustomizeNavigationBarPatch.kt": "misc/ui/CustomizeNavigationBarPatch.kt",
     "MuteDuelMusicPatch.kt": "misc/ui/MuteDuelMusicPatch.kt",
@@ -99,6 +102,64 @@ def akira_bootstrap_script(start_enabled: bool = True, snippets: list[str] | Non
 def akira_enabled_expr(key: str, default_enabled: bool = True) -> str:
     def_js = "!0" if default_enabled else "!1"
     return f'(globalThis.__w3sAkira?.g("{key}",{def_js})??{def_js})'
+
+
+def akira_string_expr(key: str, default_val: str) -> str:
+    return f'(globalThis.__w3sAkira?.v("{key}","{default_val}")??"{default_val}")'
+
+
+def parse_manifest_activities(axml: bytes) -> list[dict[str, object]]:
+    if len(axml) < 8 or struct.unpack_from("<H", axml, 0)[0] != 0x0003:
+        return []
+    off = 8
+    strings: list[str] = []
+    activities: list[dict[str, object]] = []
+    while off + 8 <= len(axml):
+        ctype, hsize, csize = struct.unpack_from("<HHI", axml, off)
+        if csize <= 0:
+            break
+        if ctype == 0x0001:
+            scount, _, flags, sstart, _ = struct.unpack_from("<IIIII", axml, off + 8)
+            utf8 = bool(flags & 0x100)
+            offs = struct.unpack_from(f"<{scount}I", axml, off + hsize)
+            base = off + sstart
+            for so in offs:
+                p = base + so
+                if utf8:
+                    n = axml[p]
+                    p += 2 if n & 0x80 else 1
+                    n2 = axml[p]
+                    if n2 & 0x80:
+                        n2 = ((n2 & 0x7F) << 8) | axml[p + 1]
+                        p += 2
+                    else:
+                        p += 1
+                    strings.append(axml[p : p + n2].decode("utf-8", "replace"))
+                else:
+                    n = struct.unpack_from("<H", axml, p)[0]
+                    p += 2
+                    if n & 0x8000:
+                        n = ((n & 0x7FFF) << 16) | struct.unpack_from("<H", axml, p)[0]
+                        p += 2
+                    strings.append(axml[p : p + 2 * n].decode("utf-16le", "replace"))
+        elif ctype == 0x0102:
+            _, name_idx, astart, asize, acount = struct.unpack_from("<iiHHH", axml, off + 16)
+            tag = strings[name_idx] if 0 <= name_idx < len(strings) else ""
+            if tag == "activity":
+                attrs: dict[str, object] = {}
+                for i in range(acount):
+                    a = off + 16 + astart + i * asize
+                    _, aname, araw, _, _, dtype, data = struct.unpack_from("<iiiHBBI", axml, a)
+                    key = strings[aname] if 0 <= aname < len(strings) else ""
+                    if araw >= 0 and araw < len(strings):
+                        attrs[key] = strings[araw]
+                    elif dtype == 0x03 and 0 <= data < len(strings):
+                        attrs[key] = strings[data]
+                    else:
+                        attrs[key] = data
+                activities.append(attrs)
+        off += csize
+    return activities
 
 
 def load_shared_ident() -> str:
@@ -412,6 +473,7 @@ def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str], snippets: li
             "      setItem: (k, v) => { store[k] = String(v); },"
             "    },"
             "    addEventListener: (ev, fn) => { listeners[ev] = fn; },"
+            "    matchMedia: q => ({ media: q, matches: false, addEventListener: () => {}, removeEventListener: () => {} }),"
             "    MutationObserver: class { observe() {} },"
             "    document: {"
             "      readyState: 'complete',"
@@ -436,14 +498,19 @@ def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str], snippets: li
             "assert.strictEqual(b1.__w3sAkira.v('enablePinchZoom.maxScale', '5'), '5');"
             "assert.strictEqual(reads, 1, 'Expected single cached localStorage read');"
             "assert.strictEqual(classes.has('akira-amoled'), true);"
+            "assert.strictEqual(classes.has('akira-reduce-motion'), true);"
+            "assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, true);"
+            "assert.strictEqual(b1.matchMedia('(prefers-color-scheme: dark)').matches, false);"
             "assert.strictEqual(meta.content.includes('maximum-scale=5'), true);"
             "const s1 = b1.__w3sAkira.snap();"
             "assert.strictEqual(b1.__w3sAkira.snap(), s1, 'snap() must be referentially stable');"
             "let notified = 0;"
             "const unsub = b1.__w3sAkira.sub(() => notified++);"
-            "b1.__w3sAkira.s({ unlimitedEnergy: false, unlockCurriculum: true, amoledDarkTheme: false, 'enablePinchZoom.maxScale': '10' });"
+            "b1.__w3sAkira.s({ unlimitedEnergy: false, unlockCurriculum: true, amoledDarkTheme: false, reduceMotion: false, 'enablePinchZoom.maxScale': '10' });"
             "assert.strictEqual(notified, 1);"
             "assert.strictEqual(classes.has('akira-amoled'), false);"
+            "assert.strictEqual(classes.has('akira-reduce-motion'), false);"
+            "assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, false);"
             "assert.strictEqual(meta.content.includes('maximum-scale=10'), true);"
             "b1.__w3sAkira.s({ enablePinchZoom: false });"
             "assert.strictEqual(meta.content.includes('user-scalable=no'), true);"
@@ -590,6 +657,7 @@ def verify(target_path: Path) -> int:
     all_chunks: dict[str, str] = {}
     css_by_name: dict[str, str] = {}
     capacitor_config_raw: str | None = None
+    manifest_raw: bytes | None = None
 
     with zipfile.ZipFile(io.BytesIO(base_bytes)) as base:
         namelist = base.namelist()
@@ -602,6 +670,8 @@ def verify(target_path: Path) -> int:
 
         if CAPACITOR_CONFIG_PATH in namelist:
             capacitor_config_raw = base.read(CAPACITOR_CONFIG_PATH).decode("utf-8", "replace")
+        if "AndroidManifest.xml" in namelist:
+            manifest_raw = base.read("AndroidManifest.xml")
 
         bootstrap = akira_bootstrap_script(start_enabled=True, snippets=snippets)
         for entry in chunk_entries:
@@ -983,6 +1053,84 @@ def verify(target_path: Path) -> int:
                     hits["MuteDuelMusicPatch.kt.DUEL_MUSIC_DEFAULT_REGEX"].append(name)
                     changed = True
 
+            # RememberLessonPositionPatch
+            rx_rl = rx_by_patch["RememberLessonPositionPatch.kt"]
+            en_rl = akira_enabled_expr("rememberLessonPosition")
+            if "LAST_VISITED_LESSON_PREFIX" in content and "autoMoveToLesson" in content:
+                save_matches = list(rx_rl["SAVE_LAST_VISITED_REGEX"].finditer(content))
+                if save_matches:
+                    parts: list[str] = []
+                    cur = 0
+                    for ms in save_matches:
+                        parts.append(content[cur : ms.start()])
+                        parts.append(f"{ms.group(1)}(!{en_rl}&&{ms.group(2)})||{ms.group(3)}")
+                        cur = ms.end()
+                        hits["RememberLessonPositionPatch.kt.SAVE_LAST_VISITED_REGEX"].append(name)
+                    parts.append(content[cur:])
+                    content = "".join(parts)
+                    changed = True
+            if "LAST_VISITED_LESSON_PREFIX" in content and "snapLynxToLesson" in content:
+                m_rs = rx_rl["RESTORE_LAST_VISITED_REGEX"].search(content)
+                if m_rs:
+                    content = replace_match(content, m_rs, f"{m_rs.group(1)}({en_rl}||{m_rs.group(2)}){m_rs.group(3)}")
+                    hits["RememberLessonPositionPatch.kt.RESTORE_LAST_VISITED_REGEX"].append(name)
+                    changed = True
+
+            # SkipCompletionScreensPatch
+            rx_sc = rx_by_patch["SkipCompletionScreensPatch.kt"]
+            en_sc = akira_enabled_expr("skipCompletionScreens")
+            if "returningFromCurriculumAutoWalk" in content and "Collect XP" in content:
+                m_sc = rx_sc["AUTO_COLLECT_COMPLETION_REGEX"].search(content)
+                if m_sc:
+                    auto_hook = (
+                        f"let __akiraAuto=(0,{m_sc.group(7)}.useRef)(!1);"
+                        f"(0,{m_sc.group(7)}.useEffect)(()=>{{"
+                        f"if({en_sc}&&!__akiraAuto.current&&null!=={m_sc.group(4)}&&!{m_sc.group(5)}&&!{m_sc.group(3)}){{"
+                        f"__akiraAuto.current=!0,{m_sc.group(2)}()}}"
+                        f"}},[{m_sc.group(4)},{m_sc.group(5)},{m_sc.group(3)}]);"
+                    )
+                    rep_sc = (
+                        f"{m_sc.group(1)}{auto_hook}{m_sc.group(6)}"
+                        f"if({en_sc})return {m_sc.group(9)}(100),void {m_sc.group(10)}(!0);"
+                        f"{m_sc.group(8)}"
+                        f"if({en_sc})return {m_sc.group(13)}({m_sc.group(11)}),void {m_sc.group(14)}(!0);"
+                        f"{m_sc.group(12)}"
+                    )
+                    content = replace_match(content, m_sc, rep_sc)
+                    hits["SkipCompletionScreensPatch.kt.AUTO_COLLECT_COMPLETION_REGEX"].append(name)
+                    changed = True
+
+            # CustomTextSizePatch
+            rx_tz = rx_by_patch["CustomTextSizePatch.kt"]
+            en_tz = akira_enabled_expr("customTextSize")
+            sc_tz = akira_string_expr("customTextSize.scale", "1.15")
+            if "[TextZoom] failed to apply cap" in content:
+                m_tz = rx_tz["TEXT_ZOOM_EFFECT_REGEX"].search(content)
+                if m_tz:
+                    cap_m, tz_p = m_tz.group(3), m_tz.group(4)
+                    rep_tz = (
+                        f"function(){{"
+                        f"if(!{cap_m}.Capacitor.isNativePlatform())return()=>{{}};"
+                        f"let __p={cap_m}.Capacitor.getPlatform(),"
+                        f"__apply=async()=>{{"
+                        f"try{{"
+                        f"if(!{en_tz}){{"
+                        f'if("ios"===__p){{let{{value:__v}}=await {tz_p}.getPreferred();await {tz_p}.set({{value:Math.min(__v,1.2)}})}}'
+                        f"else await {tz_p}.set({{value:1}});return}}"
+                        f"let __sc=String({sc_tz});"
+                        f'if("system"===__sc){{let{{value:__v}}=await {tz_p}.getPreferred();await {tz_p}.set({{value:__v}});return}}'
+                        f"let __n=Number(__sc);"
+                        f"await {tz_p}.set({{value:Number.isFinite(__n)&&__n>=.75&&__n<=1.5?__n:1.15}})"
+                        f'}}catch(__e){{console.warn("[TextZoom] failed to apply scale",__e)}}}};'
+                        f'__apply();let __vis=()=>{{ "visible"===document.visibilityState&&__apply() }},'
+                        f"__unsub=globalThis.__w3sAkira?.sub(__apply);"
+                        f'return document.addEventListener("visibilitychange",__vis),'
+                        f'()=>{{document.removeEventListener("visibilitychange",__vis),__unsub?.()}}}}()'
+                    )
+                    content = replace_match(content, m_tz, rep_tz)
+                    hits["CustomTextSizePatch.kt.TEXT_ZOOM_EFFECT_REGEX"].append(name)
+                    changed = True
+
             # JsChunkWorkspace preserved storage keys across sign-out
             rx_ws = rx_by_patch["JsChunkEngine.kt"]
             if "HAPTICS_ENABLED_PREFIX" in content and "localStorage.clear" in content:
@@ -1171,6 +1319,28 @@ def verify(target_path: Path) -> int:
     else:
         print(f"  MISS primary={primary_css_name}, remapped={amoled_count}")
         failures.append(f"AMOLED CSS audit failed (primary={primary_css_name}, remapped={amoled_count})")
+
+    print("\n[Manifest Audit]")
+    if manifest_raw is None:
+        print("  MISS AndroidManifest.xml missing")
+        failures.append("Missing AndroidManifest.xml")
+    else:
+        acts = parse_manifest_activities(manifest_raw)
+        main_act = next(
+            (a for a in acts if str(a.get("name", "")) == "com.w3schools.app.MainActivity" or str(a.get("name", "")).endswith(".MainActivity")),
+            None,
+        )
+        if main_act is None:
+            print("  MISS MainActivity not found in AndroidManifest.xml")
+            failures.append("MainActivity not found in AndroidManifest.xml")
+        else:
+            so = main_act.get("screenOrientation")
+            cc = main_act.get("configChanges")
+            if so is not None and isinstance(cc, int) and (cc & 0x480) == 0x480:
+                print(f"  OK   {main_act['name']} screenOrientation={so} configChanges=0x{cc:x} (orientation+screenSize handled)")
+            else:
+                print(f"  MISS {main_act['name']} screenOrientation={so} configChanges={cc}")
+                failures.append(f"Unexpected MainActivity manifest orientation/configChanges: so={so}, cc={cc}")
 
     print("\n[Capacitor Config Audit]")
     if capacitor_config_raw is None:

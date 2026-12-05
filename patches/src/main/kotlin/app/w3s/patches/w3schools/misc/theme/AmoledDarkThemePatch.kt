@@ -2,7 +2,6 @@
 package app.w3s.patches.w3schools.misc.theme
 
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.listApkEntries
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceFile
 import app.w3s.patches.w3schools.misc.pairip.pairipLicenseBypassPatch
@@ -10,9 +9,9 @@ import app.w3s.patches.w3schools.shared.AkiraRuntime
 import app.w3s.patches.w3schools.shared.AkiraToggleSpec
 import app.w3s.patches.w3schools.shared.ChunkRule
 import app.w3s.patches.w3schools.shared.Constants.CATEGORY_INTERFACE
-import app.w3s.patches.w3schools.shared.Constants.CHUNKS_PREFIX
 import app.w3s.patches.w3schools.shared.Constants.COMPATIBILITY_W3SCHOOLS
 import app.w3s.patches.w3schools.shared.Constants.IDENT
+import app.w3s.patches.w3schools.shared.CssWorkspace
 import app.w3s.patches.w3schools.shared.JsChunkWorkspace
 import app.w3s.patches.w3schools.shared.jsChunkWorkspacePatch
 import java.util.Locale
@@ -199,20 +198,8 @@ val amoledDarkThemePatch = patch(
     dependsOn(pairipLicenseBypassPatch, jsChunkWorkspacePatch)
 
     execute {
-        val cssEntries = listApkEntries(CHUNKS_PREFIX)
-            .filter { it.endsWith(".css") }
-            .sorted()
-
-        val cssByEntry = LinkedHashMap<String, String>(cssEntries.size)
-        for (entry in cssEntries) {
-            cssByEntry[entry] = resourceFile(entry).readText()
-        }
-
-        val primaryEntry = cssByEntry.entries.firstOrNull { (_, text) ->
-            text.contains(".dark{") && text.contains("--base-background:")
-        }?.key ?: throw PatchException(
-            "Could not find primary .dark theme stylesheet in $CHUNKS_PREFIX.",
-        )
+        val cssByEntry = CssWorkspace.readAllCssChunks()
+        val primaryEntry = CssWorkspace.findPrimaryStylesheetEntry(cssByEntry)
 
         val overrideRule = generateAmoledCssOverride(cssByEntry.values)
         val propertyCount = overrideRule.count { it == ';' } + 1

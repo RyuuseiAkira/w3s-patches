@@ -26,13 +26,18 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 | **Akira patches menu** | Interface | On (`true`) | In-app Settings UI *(options: `startEnabled`, `menuTitle`)* | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [akira-patches-menu.md](akira-patches-menu.md) |
 | **Unlimited energy** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [unlimited-energy.md](unlimited-energy.md) |
 | **Unlock curriculum map** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [unlock-curriculum-map.md](unlock-curriculum-map.md) |
+| **Remember lesson position** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [remember-lesson-position.md](remember-lesson-position.md) |
 | **Copy code button** | Learning | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [copy-code-button.md](copy-code-button.md) |
 | **Quiz study helper** | Learning | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [quiz-study-helper.md](quiz-study-helper.md) |
+| **Skip completion screens** | Learning | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [skip-completion-screens.md](skip-completion-screens.md) |
 | **Bypass forced updates** | System | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [bypass-forced-updates.md](bypass-forced-updates.md) |
 | **Disable tracking and analytics** | Privacy | On (`true`) | Build-time only *(options: `disableMetaSdk`, `disableRevenueCatTelemetry`, `disableGoogleTagManager`)* | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [disable-telemetry.md](disable-telemetry.md) |
 | **Hide upgrade prompts** | Interface | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [hide-upgrade-prompts.md](hide-upgrade-prompts.md) |
 | **AMOLED dark theme** | Interface | Off (`false`) | Settings → Akira patches *(live)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [amoled-dark-theme.md](amoled-dark-theme.md) |
 | **Enable pinch-to-zoom** | Interface | Off (`false`) | Settings → Akira patches *(live, option: `maxZoomScale`)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [enable-pinch-to-zoom.md](enable-pinch-to-zoom.md) |
+| **Custom text size** | Interface | Off (`false`) | Settings → Akira patches *(live, option: `textScale`)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [custom-text-size.md](custom-text-size.md) |
+| **Reduce motion** | Interface | Off (`false`) | Settings → Akira patches *(live)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [reduce-motion.md](reduce-motion.md) |
+| **Allow screen rotation** | Interface | Off (`false`) | Build-time only *(option: `rotationMode`)* | Disabled by default | `pairipLicenseBypassPatch` | [allow-screen-rotation.md](allow-screen-rotation.md) |
 | **Instant dialogue** | Interface | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [instant-dialogue.md](instant-dialogue.md) |
 | **Customize navigation bar** | Interface | Off (`false`) | Settings → Akira patches *(options: `hideClashAndQuests`, `hideLeaderboard`, `hideCertificates`)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [customize-navigation-bar.md](customize-navigation-bar.md) |
 | **Mute Code Duel music** | Interface | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [mute-duel-music.md](mute-duel-music.md) |
@@ -40,6 +45,7 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 | **Unlock Lynx Advent calendar** | Interface | Off (`false`) | Settings → Akira patches *(1.0.11+)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [unlock-advent-calendar.md](unlock-advent-calendar.md) |
 | **Enable developer tools** | System | Off (`false`) | Settings → Akira patches *(screens)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [enable-developer-tools.md](enable-developer-tools.md) |
 | **Fast startup** | System | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [fast-startup.md](fast-startup.md) |
+| **Keep screen awake** | System | Off (`false`) | Build-time only | Disabled by default | `pairipLicenseBypassPatch` | [keep-screen-awake.md](keep-screen-awake.md) |
 | **Disable push notification prompts** | Privacy | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [disable-push-prompts.md](disable-push-prompts.md) |
 | **MicroG-RE support** | Integrations | Off (`false`) | Build-time only *(option: `gmsCoreVendorGroupId`)* | `DISABLED` (Standard / Shizuku), `UNAVAILABLE` (Mount) | `pairipLicenseBypassPatch` | [microg-re-support.md](microg-re-support.md) |
 | *Pairip license bypass* (internal) | — | Automatic | Build-time only | Shared dependency | — | [pairip-and-limitations.md](pairip-and-limitations.md) |
@@ -50,13 +56,18 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 - **[Akira patches menu](akira-patches-menu.md)** — Native-styled **Profile → Settings → Akira patches** modal with master and per-patch runtime switches.
 - **[Unlimited energy](unlimited-energy.md)** — `user-energy` JS stubs plus unlimited infinity UI across `/energy`, top bar, curriculum header, and profile.
 - **[Unlock curriculum map](unlock-curriculum-map.md)** — `resolveCurriculumAvailability` unlock for lessons, chapter exercises, checkpoints, and milestones, plus removal of `/course-overview` unlock upsells.
+- **[Remember lesson position](remember-lesson-position.md)** — Unlocks `LAST_VISITED_LESSON_PREFIX` save & `snapLynxToLesson` auto-resume on the curriculum map for free accounts.
 - **[Copy code button](copy-code-button.md)** — One-tap `COPY` / `COPIED` button in lesson and quiz code block headers.
 - **[Quiz study helper](quiz-study-helper.md)** — Pre-submit **Fill answer** + **Learn why** controls and post-submit **Show answer** across all 5 quiz question types (`default = false`).
+- **[Skip completion screens](skip-completion-screens.md)** — Auto-collects XP on `/curriculum/completed` and skips both haptic count-up loops (`default = false`).
 - **[Bypass forced updates](bypass-forced-updates.md)** — Neutralizes remote `minimumClientBuild` blocking in `W3SAppUpdateProvider` and Play in-app review prompts.
 - **[Disable tracking and analytics](disable-telemetry.md)** — Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer collection, RevenueCat diagnostic/event uploads, and WebView Google Tag Manager.
 - **[Hide upgrade prompts](hide-upgrade-prompts.md)** — Removes free-user upsell banners on `/streak`, `/duel`, `/daily-quests`, and the Settings Billing row.
 - **[AMOLED dark theme](amoled-dark-theme.md)** — True `#000000` OLED dark-mode palette override + Capacitor `StatusBar` sync (`default = false`).
 - **[Enable pinch-to-zoom](enable-pinch-to-zoom.md)** — Capacitor WebView `zoomEnabled` + dynamic `<meta name="viewport">` unlock (`default = false`).
+- **[Custom text size](custom-text-size.md)** — Native Android `@capacitor/text-zoom` scaling (`85%`–`130%` / `System`) with live pill switcher (`default = false`).
+- **[Reduce motion](reduce-motion.md)** — CSS `0.001ms` animation/transition override + `matchMedia` reduced-motion proxy (`default = false`).
+- **[Allow screen rotation](allow-screen-rotation.md)** — Removes `MainActivity` portrait orientation lock in `AndroidManifest.xml` (`default = false`).
 - **[Instant dialogue](instant-dialogue.md)** — Skips character-by-character typing delay in Lynx and lesson speech bubbles (`default = false`).
 - **[Customize navigation bar](customize-navigation-bar.md)** — Hides selected competitive/promotional tabs across `AppTabBar` and `SideNav` (`default = false`).
 - **[Mute Code Duel music](mute-duel-music.md)** — Defaults Code Duel background music to muted while preserving explicit in-game toggles across sign-out (`default = false`).
@@ -64,6 +75,7 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 - **[Unlock Lynx Advent calendar](unlock-advent-calendar.md)** — Unlocks the 24-door `/advent` tab year-round, unfreezes missed past doors, unlocks future doors, and enables `w3s-advent-dev-date` on `1.0.11+` (`default = false`).
 - **[Enable developer tools](enable-developer-tools.md)** — Exposes built-in `/billing-debug` and `/devconsole` tools in Settings and enables Android WebView remote debugging (`chrome://inspect`).
 - **[Fast startup](fast-startup.md)** — Boots immediately from cached `w3s-mobile-app-config` and refreshes in the background (`default = false`).
+- **[Keep screen awake](keep-screen-awake.md)** — Adds `FLAG_KEEP_SCREEN_ON` in `BridgeActivity.onResume` so lessons don't dim the display (`default = false`).
 - **[Disable push notification prompts](disable-push-prompts.md)** — Suppresses startup push notification prompts, token uploads, and local reminder nags (`default = false`).
 - **[MicroG-RE support](microg-re-support.md)** — Dalvik bytecode stubs, string/authority rewrites, Android 14+ Credential Manager routing, and manifest spoofing for `app.revanced.android.gms`.
 - **[Pairip bypass & client/server boundaries](pairip-and-limitations.md)** — Internal Pairip startup license bypass and which W3Schools features remain server-enforced.

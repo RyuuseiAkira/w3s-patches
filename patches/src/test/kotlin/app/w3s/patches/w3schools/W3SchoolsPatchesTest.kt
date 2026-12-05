@@ -4,14 +4,18 @@ package app.w3s.patches.w3schools
 import app.morphe.patcher.patch.Option
 import app.morphe.patcher.patch.OptionException
 import app.morphe.patcher.patch.PatchException
+import app.w3s.patches.w3schools.curriculum.REMEMBER_LESSON_POSITION_TOGGLE
 import app.w3s.patches.w3schools.curriculum.UNLOCK_CURRICULUM_TOGGLE
+import app.w3s.patches.w3schools.curriculum.rememberLessonPositionPatch
 import app.w3s.patches.w3schools.curriculum.unlockCurriculumMapPatch
 import app.w3s.patches.w3schools.energy.UNLIMITED_ENERGY_TOGGLE
 import app.w3s.patches.w3schools.energy.unlimitedEnergyPatch
 import app.w3s.patches.w3schools.learning.COPY_CODE_BUTTON_TOGGLE
 import app.w3s.patches.w3schools.learning.QUIZ_STUDY_HELPER_TOGGLE
+import app.w3s.patches.w3schools.learning.SKIP_COMPLETION_SCREENS_TOGGLE
 import app.w3s.patches.w3schools.learning.copyCodeButtonPatch
 import app.w3s.patches.w3schools.learning.quizStudyHelperPatch
+import app.w3s.patches.w3schools.learning.skipCompletionScreensPatch
 import app.w3s.patches.w3schools.misc.debug.ENABLE_DEV_TOOLS_TOGGLE
 import app.w3s.patches.w3schools.misc.debug.enableDeveloperToolsPatch
 import app.w3s.patches.w3schools.misc.gms.microGRESupportPatch
@@ -23,21 +27,27 @@ import app.w3s.patches.w3schools.misc.seasonal.unlockAdventCalendarPatch
 import app.w3s.patches.w3schools.misc.settings.akiraPatchesSettingsPatch
 import app.w3s.patches.w3schools.misc.startup.FAST_STARTUP_TOGGLE
 import app.w3s.patches.w3schools.misc.startup.fastStartupPatch
+import app.w3s.patches.w3schools.misc.system.keepScreenAwakePatch
 import app.w3s.patches.w3schools.misc.theme.AMOLED_DARK_THEME_TOGGLE
 import app.w3s.patches.w3schools.misc.theme.amoledDarkThemePatch
 import app.w3s.patches.w3schools.misc.theme.generateAmoledCssOverride
+import app.w3s.patches.w3schools.misc.ui.CUSTOM_TEXT_SIZE_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.ENABLE_PINCH_ZOOM_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.FOCUS_NAVIGATION_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.HIDE_UPGRADE_PROMPTS_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.INSTANT_DIALOGUE_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.MUTE_DUEL_MUSIC_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.REDUCE_MOTION_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.SKIP_ONBOARDING_TOURS_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.allowScreenRotationPatch
+import app.w3s.patches.w3schools.misc.ui.customTextSizePatch
 import app.w3s.patches.w3schools.misc.ui.customizeNavigationBarPatch
 import app.w3s.patches.w3schools.misc.ui.enableCapacitorZoomJson
 import app.w3s.patches.w3schools.misc.ui.enablePinchToZoomPatch
 import app.w3s.patches.w3schools.misc.ui.hideUpgradePromptsPatch
 import app.w3s.patches.w3schools.misc.ui.instantDialoguePatch
 import app.w3s.patches.w3schools.misc.ui.muteDuelMusicPatch
+import app.w3s.patches.w3schools.misc.ui.reduceMotionPatch
 import app.w3s.patches.w3schools.misc.ui.skipOnboardingToursPatch
 import app.w3s.patches.w3schools.misc.update.BYPASS_FORCED_UPDATES_TOGGLE
 import app.w3s.patches.w3schools.misc.update.bypassForcedUpdatesPatch
@@ -69,14 +79,20 @@ class W3SchoolsPatchesTest {
             INSTANT_DIALOGUE_TOGGLE,
             FOCUS_NAVIGATION_TOGGLE,
             MUTE_DUEL_MUSIC_TOGGLE,
+            REMEMBER_LESSON_POSITION_TOGGLE,
+            CUSTOM_TEXT_SIZE_TOGGLE,
+            SKIP_COMPLETION_SCREENS_TOGGLE,
+            REDUCE_MOTION_TOGGLE,
         )
 
         internal val allPatches = listOf(
             akiraPatchesSettingsPatch,
             unlimitedEnergyPatch,
             unlockCurriculumMapPatch,
+            rememberLessonPositionPatch,
             copyCodeButtonPatch,
             quizStudyHelperPatch,
+            skipCompletionScreensPatch,
             bypassForcedUpdatesPatch,
             disableTelemetryPatch,
             hideUpgradePromptsPatch,
@@ -88,20 +104,24 @@ class W3SchoolsPatchesTest {
             microGRESupportPatch,
             amoledDarkThemePatch,
             enablePinchToZoomPatch,
+            customTextSizePatch,
             instantDialoguePatch,
             customizeNavigationBarPatch,
             muteDuelMusicPatch,
+            reduceMotionPatch,
+            allowScreenRotationPatch,
+            keepScreenAwakePatch,
         )
     }
 
     @Test
     fun `all toggle specs and sub-options have unique non-blank keys, valid categories, and copy`() {
         val keys = allToggleSpecs.map { it.key }
-        assertEquals(16, keys.size)
+        assertEquals(20, keys.size)
         assertEquals(keys.size, keys.toSet().size, "Duplicate toggle keys found")
 
         val subKeys = allToggleSpecs.flatMap { it.subOptions }.map { it.key }
-        assertEquals(4, subKeys.size)
+        assertEquals(5, subKeys.size)
         assertEquals(subKeys.size, subKeys.toSet().size, "Duplicate sub-option keys found")
         assertTrue((keys.toSet() intersect subKeys.toSet()).isEmpty(), "Toggle and sub-option keys must not collide")
 
@@ -157,7 +177,7 @@ class W3SchoolsPatchesTest {
 
     @Test
     fun `all user-facing patches declare category, description, and W3Schools compatibility`() {
-        assertEquals(19, allPatches.size)
+        assertEquals(25, allPatches.size)
         assertEquals(allPatches.size, allPatches.map { it.name }.toSet().size)
         for (p in allPatches) {
             assertNotNull(p.name, "Patch name must not be null")
@@ -229,6 +249,38 @@ class W3SchoolsPatchesTest {
             }
         } finally {
             zoomScaleOpt.reset()
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        val textScaleOpt = customTextSizePatch.options["textScale"] as Option<String>
+        assertEquals("1.15", textScaleOpt.default)
+        try {
+            textScaleOpt.value = "system"
+            assertEquals("system", textScaleOpt.value)
+            assertFailsWith<OptionException.ValueValidationException> {
+                textScaleOpt.value = "2.5"
+            }
+            assertFailsWith<OptionException.ValueValidationException> {
+                textScaleOpt.value = ""
+            }
+        } finally {
+            textScaleOpt.reset()
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        val rotationOpt = allowScreenRotationPatch.options["rotationMode"] as Option<String>
+        assertEquals("unspecified", rotationOpt.default)
+        try {
+            rotationOpt.value = "fullSensor"
+            assertEquals("fullSensor", rotationOpt.value)
+            assertFailsWith<OptionException.ValueValidationException> {
+                rotationOpt.value = "landscape"
+            }
+            assertFailsWith<OptionException.ValueValidationException> {
+                rotationOpt.value = ""
+            }
+        } finally {
+            rotationOpt.reset()
         }
 
         assertEquals(true, disableTelemetryPatch.options["disableMetaSdk"].default)

@@ -30,12 +30,18 @@ These patches modify only code and assets executed on-device. Features validated
 |---|---|---|
 | Lesson energy (`user-energy` / `decrement`) & energy UI | Client-side JS chunks | **Unlocked** + infinity UI (`Unlimited energy`) |
 | Sequential curriculum map progression, chapter exercises & overview upsell | Client-side JS chunks | **Unlocked** (`Unlock curriculum map`) |
+| Last-visited curriculum map node memory (`LAST_VISITED_LESSON_PREFIX`) | Client-side JS chunk | **Unlocked** for free users (`Remember lesson position`) |
+| Lesson completion celebration & haptic count-up | Client-side JS chunk | **Auto-collected** (`Skip completion screens`, optional) |
 | One-tap copy button on lesson/quiz code blocks | Client-side JS chunks | **Added** (`Copy code button`) |
 | Quiz pre-submit **Fill answer** / **Learn why** & all-type **Show answer** | Client-side JS chunk | **Unlocked** (`Quiz study helper`, optional) |
 | `minimumClientBuild` update lockout & Play review prompts | Client-side JS chunk | **Bypassed** (`Bypass forced updates`) |
 | Streak, Code Duel, Daily Quests & Settings Billing upsells | Client-side JS chunks | **Hidden** (`Hide upgrade prompts`) |
 | True `#000000` AMOLED dark palette & status bar color | CSS chunks + Turbopack bootstrap + JS | **Unlocked** (`AMOLED dark theme`, optional) |
 | Two-finger WebView pinch-to-zoom | `capacitor.config.json` + viewport meta | **Unlocked** (`Enable pinch-to-zoom`, optional) |
+| Native WebView text scaling (`TextZoomPlugin`) | Client-side JS chunk + Capacitor plugin | **Unlocked** (`Custom text size`, optional) |
+| CSS transitions & `prefers-reduced-motion` | CSS chunk + `matchMedia` proxy | **Reduced** (`Reduce motion`, optional) |
+| Portrait screen orientation lock | `AndroidManifest.xml` | **Unlocked** (`Allow screen rotation`, optional) |
+| Screen timeout during lessons | Android DEX (`BridgeActivity.onResume`) | **Prevented** (`Keep screen awake`, optional) |
 | Instant Lynx & lesson speech bubble rendering | Client-side JS chunk | **Unlocked** (`Instant dialogue`, optional) |
 | Focus navigation bar (`AppTabBar` & `SideNav`) | Client-side JS chunks | **Customizable** (`Customize navigation bar`, optional) |
 | Default-muted Code Duel background music | Client-side JS chunk | **Muted by default** (`Mute Code Duel music`, optional) |

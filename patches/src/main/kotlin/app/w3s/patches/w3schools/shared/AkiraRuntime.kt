@@ -45,11 +45,16 @@ internal object AkiraRuntime {
     const val KEY_INSTANT_DIALOGUE = "instantDialogue"
     const val KEY_FOCUS_NAVIGATION = "focusNavigation"
     const val KEY_MUTE_DUEL_MUSIC = "muteDuelMusic"
+    const val KEY_REMEMBER_LESSON_POSITION = "rememberLessonPosition"
+    const val KEY_CUSTOM_TEXT_SIZE = "customTextSize"
+    const val KEY_SKIP_COMPLETION_SCREENS = "skipCompletionScreens"
+    const val KEY_REDUCE_MOTION = "reduceMotion"
 
     const val SUBKEY_FOCUS_NAV_CLASH = "focusNav.clash"
     const val SUBKEY_FOCUS_NAV_LEAGUE = "focusNav.league"
     const val SUBKEY_FOCUS_NAV_CERTS = "focusNav.certs"
     const val SUBKEY_PINCH_ZOOM_MAX_SCALE = "enablePinchZoom.maxScale"
+    const val SUBKEY_CUSTOM_TEXT_SCALE = "customTextSize.scale"
 
     fun jsEscape(value: String): String = buildString(value.length + 8) {
         for (ch in value) {

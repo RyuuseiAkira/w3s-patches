@@ -2,14 +2,18 @@
 package app.w3s.patches.w3schools
 
 import app.morphe.patcher.patch.PatchException
+import app.w3s.patches.w3schools.curriculum.REMEMBER_LESSON_POSITION_TOGGLE
 import app.w3s.patches.w3schools.curriculum.UNLOCK_CURRICULUM_TOGGLE
+import app.w3s.patches.w3schools.curriculum.rememberLessonPositionRules
 import app.w3s.patches.w3schools.curriculum.unlockCurriculumRules
 import app.w3s.patches.w3schools.energy.UNLIMITED_ENERGY_TOGGLE
 import app.w3s.patches.w3schools.energy.unlimitedEnergyRules
 import app.w3s.patches.w3schools.learning.COPY_CODE_BUTTON_TOGGLE
 import app.w3s.patches.w3schools.learning.QUIZ_STUDY_HELPER_TOGGLE
+import app.w3s.patches.w3schools.learning.SKIP_COMPLETION_SCREENS_TOGGLE
 import app.w3s.patches.w3schools.learning.copyCodeButtonRules
 import app.w3s.patches.w3schools.learning.quizStudyHelperRules
+import app.w3s.patches.w3schools.learning.skipCompletionScreensRules
 import app.w3s.patches.w3schools.misc.debug.ENABLE_DEV_TOOLS_TOGGLE
 import app.w3s.patches.w3schools.misc.debug.enableDeveloperToolsRules
 import app.w3s.patches.w3schools.misc.notifications.DISABLE_PUSH_PROMPTS_TOGGLE
@@ -23,6 +27,7 @@ import app.w3s.patches.w3schools.misc.startup.fastStartupRules
 import app.w3s.patches.w3schools.misc.theme.AMOLED_BOOTSTRAP_SNIPPET
 import app.w3s.patches.w3schools.misc.theme.AMOLED_DARK_THEME_TOGGLE
 import app.w3s.patches.w3schools.misc.theme.amoledStatusBarRules
+import app.w3s.patches.w3schools.misc.ui.CUSTOM_TEXT_SIZE_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.DUEL_MUSIC_STORAGE_KEY
 import app.w3s.patches.w3schools.misc.ui.ENABLE_PINCH_ZOOM_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.FOCUS_NAVIGATION_TOGGLE
@@ -30,7 +35,10 @@ import app.w3s.patches.w3schools.misc.ui.HIDE_UPGRADE_PROMPTS_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.INSTANT_DIALOGUE_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.MUTE_DUEL_MUSIC_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.PINCH_ZOOM_BOOTSTRAP_SNIPPET
+import app.w3s.patches.w3schools.misc.ui.REDUCE_MOTION_BOOTSTRAP_SNIPPET
+import app.w3s.patches.w3schools.misc.ui.REDUCE_MOTION_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.SKIP_ONBOARDING_TOURS_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.customTextSizeRules
 import app.w3s.patches.w3schools.misc.ui.customizeNavigationBarRules
 import app.w3s.patches.w3schools.misc.ui.hideUpgradePromptsRules
 import app.w3s.patches.w3schools.misc.ui.instantDialogueRules
@@ -108,8 +116,14 @@ class JsChunkEngineTest {
             """// StatusBar""" + "\n" +
             """function u(e){a={dark:e,color:e?"#2c2c2c":"#ffffff"},d()}""" +
             """function Bar(){return(0,t.jsxs)("nav",{role:"tablist",children:[(0,t.jsx)(d,{href:"/home",icon:"home",label:"Home / Learning path"}),a?(0,t.jsx)(d,{href:"/duel",icon:"clash",label:"Code Clash"}):(0,t.jsx)(d,{href:"/weekly-quests",icon:"quests",label:"Weekly quests"}),n?(0,t.jsx)(d,{href:"/advent",icon:"advent",label:"Advent calendar",showDot:i}):null,e||r?null:(0,t.jsx)(d,{href:"/league",icon:"leaderboard",label:"Leaderboard",alsoSelectedOn:a?["/weekly-quests"]:void 0}),(0,t.jsx)(d,{href:"/profile",icon:"profile",label:"Profile"})]})}""" +
-            """function Root(){e.current||(e.current=!0,g.default.initialize({gtmId:"dev"===(0,c.getEnv)()?"GTM-NRVTS9TF":"GTM-KTCFC3S"}));""" +
+            """function Root(){let tz=function(){if(!a.Capacitor.isNativePlatform()||"ios"!==a.Capacitor.getPlatform())return()=>{};let e=async()=>{try{let{value:e}=await d.getPreferred();await d.set({value:Math.min(e,1.2)})}catch(e){console.warn("[TextZoom] failed to apply cap",e)}};e();let t=()=>{"visible"===document.visibilityState&&e()};return document.addEventListener("visibilitychange",t),()=>{document.removeEventListener("visibilitychange",t)}}();""" +
+            """e.current||(e.current=!0,g.default.initialize({gtmId:"dev"===(0,c.getEnv)()?"GTM-NRVTS9TF":"GTM-KTCFC3S"}));""" +
             """return[(0,t.jsx)(H,{href:"/home",icon:(0,t.jsx)(y.HomeTabIcon,{}),label:"Adventure"}),i?(0,t.jsx)(H,{href:"/duel",icon:(0,t.jsx)(j.ClashTabIcon,{}),label:"Code Clash"}):null,o||n?null:(0,t.jsx)(H,{href:"/league",icon:(0,t.jsx)(N.LeaderboardTabIcon,{}),label:"League"}),(0,t.jsx)(H,{href:"/weekly-quests",icon:(0,t.jsx)(b.QuestsTabIcon,{}),label:"Weekly Quests"}),s?(0,t.jsx)(H,{href:"/advent",icon:(0,t.jsx)(A.AdventTabIcon,{}),label:"Advent",showDot:m}):null,(0,t.jsx)(H,{href:(0,x.getPathfinderExamsUrl)(),icon:(0,t.jsx)(L,{}),label:"Certificates"})]}""",
+        "${CHUNKS_PREFIX}map.js" to
+            """// LAST_VISITED_LESSON_PREFIX""" + "\n" +
+            """const M={onLessonStartRequest:({lessonIndex:e})=>{tt.current?.autoMoveToLesson(e),U(e),ej.current||ea(eN.current,eR.current,e)},onDemoChestRequest:({lessonIndex:e,anchor:t})=>{tt.current?.autoMoveToLesson(e),U(null),G({lessonIndex:e,gateType:t.hasCheckpoint?"checkpoint":"milestone"}),ej.current||ea(eN.current,eR.current,e)},onSceneReady:async(e)=>{if(!ej.current&&!eE.current){let r=await en(eN.current,eR.current),n=e.getLessonCount();e.snapLynxToLesson(r)}}};""",
+        "${CHUNKS_PREFIX}completed.js" to
+            """function D(){let tt=async t=>{r.push(t)},te=async()=>{if(W)return;if(null===G)return void r.push(I??"/home");if(S)return;await o.storage.setItem(w.STORAGE_KEYS.returningFromCurriculumAutoWalk,"true");await tt("/curriculum/league-welcome")};return(0,h.useEffect)(()=>{let t=0,e=0,i=-1,f=l=>{e||(e=l);let r=Math.min((l-e)/800,1);P(Math.round(100*(1-Math.pow(1-r,3))));r<1?t=requestAnimationFrame(f):((0,E.heavyHaptic)(),$(!0))};return t=requestAnimationFrame(f),()=>cancelAnimationFrame(t)},[]),(0,h.useEffect)(()=>{if(!Y||Z<=0||Q.current)return;Q.current=!0;let t=0,e=-1,i=f=>{t||(t=f);let l=Math.min((f-t)/800,1);X(Math.round((1-Math.pow(1-l,3))*Z));l<1?V.current=requestAnimationFrame(i):((0,E.heavyHaptic)(),z(!0))};V.current=requestAnimationFrame(i)},[Y,Z]),(0,e.jsx)("button",{onClick:te,children:"Collect XP"})}""",
         "${CHUNKS_PREFIX}dialogue.js" to
             """// TypewriterDialog""" + "\n" +
             """function dlg(l){return hook(l,{speedMs:c,startDelayMs:d,enabled:o&&s,punctuationPauseMs:u})}""",
@@ -137,6 +151,9 @@ class JsChunkEngineTest {
             instantDialogueRules() +
             customizeNavigationBarRules() +
             muteDuelMusicRules() +
+            rememberLessonPositionRules() +
+            skipCompletionScreensRules() +
+            customTextSizeRules() +
             JsChunkEngine.preservedStorageKeyRules(
                 setOf(AkiraRuntime.STORAGE_KEY, DUEL_MUSIC_STORAGE_KEY),
             )
@@ -144,8 +161,10 @@ class JsChunkEngineTest {
         val toggles = listOf(
             UNLIMITED_ENERGY_TOGGLE,
             UNLOCK_CURRICULUM_TOGGLE,
+            REMEMBER_LESSON_POSITION_TOGGLE,
             COPY_CODE_BUTTON_TOGGLE,
             QUIZ_STUDY_HELPER_TOGGLE,
+            SKIP_COMPLETION_SCREENS_TOGGLE,
             BYPASS_FORCED_UPDATES_TOGGLE,
             HIDE_UPGRADE_PROMPTS_TOGGLE,
             SKIP_ONBOARDING_TOURS_TOGGLE,
@@ -155,14 +174,16 @@ class JsChunkEngineTest {
             DISABLE_PUSH_PROMPTS_TOGGLE,
             AMOLED_DARK_THEME_TOGGLE,
             ENABLE_PINCH_ZOOM_TOGGLE,
+            CUSTOM_TEXT_SIZE_TOGGLE,
             INSTANT_DIALOGUE_TOGGLE,
             FOCUS_NAVIGATION_TOGGLE,
             MUTE_DUEL_MUSIC_TOGGLE,
+            REDUCE_MOTION_TOGGLE,
         )
 
         val bootstrap = AkiraRuntime.bootstrapScript(
             startEnabled = true,
-            snippets = listOf(AMOLED_BOOTSTRAP_SNIPPET, PINCH_ZOOM_BOOTSTRAP_SNIPPET),
+            snippets = listOf(AMOLED_BOOTSTRAP_SNIPPET, PINCH_ZOOM_BOOTSTRAP_SNIPPET, REDUCE_MOTION_BOOTSTRAP_SNIPPET),
         )
 
         val report = JsChunkEngine.apply(
@@ -175,7 +196,7 @@ class JsChunkEngineTest {
             ),
         )
 
-        assertEquals(15, report.modifiedChunks.size)
+        assertEquals(17, report.modifiedChunks.size)
         assertTrue(report.hitsByRule.values.all { it.isNotEmpty() })
 
         val settingsOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}settings.js")
@@ -200,6 +221,14 @@ class JsChunkEngineTest {
         assertTrue(navOut.contains("focusNav.clash"))
         assertTrue(navOut.contains("focusNav.league"))
         assertTrue(navOut.contains("focusNav.certs"))
+        assertTrue(navOut.contains("customTextSize.scale"))
+
+        val mapOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}map.js")
+        assertTrue(mapOut.contains("rememberLessonPosition"))
+
+        val completedOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}completed.js")
+        assertTrue(completedOut.contains("__akiraAuto"))
+        assertTrue(completedOut.contains("skipCompletionScreens"))
 
         val dialogueOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}dialogue.js")
         assertTrue(dialogueOut.contains("instantDialogue"))
@@ -355,7 +384,7 @@ class JsChunkEngineTest {
             }
             val bootOn = AkiraRuntime.bootstrapScript(
                 startEnabled = true,
-                snippets = listOf(AMOLED_BOOTSTRAP_SNIPPET, PINCH_ZOOM_BOOTSTRAP_SNIPPET),
+                snippets = listOf(AMOLED_BOOTSTRAP_SNIPPET, PINCH_ZOOM_BOOTSTRAP_SNIPPET, REDUCE_MOTION_BOOTSTRAP_SNIPPET),
             )
             val bootOff = AkiraRuntime.bootstrapScript(startEnabled = false)
             val script = """
@@ -378,6 +407,7 @@ class JsChunkEngineTest {
                       setItem: (k, v) => { store[k] = String(v); },
                     },
                     addEventListener: (ev, fn) => { listeners[ev] = fn; },
+                    matchMedia: q => ({ media: q, matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
                     MutationObserver: class { observe() {} },
                     document: {
                       readyState: 'complete',
@@ -403,14 +433,19 @@ class JsChunkEngineTest {
                 assert.strictEqual(rt.v('enablePinchZoom.maxScale', '5'), '5');
                 assert.strictEqual(reads, 1, 'Expected O(1) cached localStorage read across bootstrap + snippets');
                 assert.strictEqual(classes.has('akira-amoled'), true);
+                assert.strictEqual(classes.has('akira-reduce-motion'), true);
+                assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, true);
+                assert.strictEqual(b1.matchMedia('(prefers-color-scheme: dark)').matches, false);
                 assert.strictEqual(meta.content.includes('maximum-scale=5'), true);
                 const snap1 = rt.snap();
                 assert.strictEqual(rt.snap(), snap1, 'useSyncExternalStore requires referential stability');
                 let notified = 0;
                 const unsub = rt.sub(() => { notified++; });
-                rt.s({ unlimitedEnergy: false, amoledDarkTheme: false, 'enablePinchZoom.maxScale': '10' });
+                rt.s({ unlimitedEnergy: false, amoledDarkTheme: false, reduceMotion: false, 'enablePinchZoom.maxScale': '10' });
                 assert.strictEqual(notified, 1);
                 assert.strictEqual(classes.has('akira-amoled'), false);
+                assert.strictEqual(classes.has('akira-reduce-motion'), false);
+                assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, false);
                 assert.strictEqual(rt.v('enablePinchZoom.maxScale', '5'), '10');
                 assert.strictEqual(meta.content.includes('maximum-scale=10'), true);
                 rt.s({ enablePinchZoom: false });

@@ -17,7 +17,7 @@ For Google Sign-In, install [**MicroG-RE**](https://github.com/MorpheApp/MicroG-
 
 > GPLv3 · Not affiliated with W3Schools. Targets the W3Schools versions in the patch list below.
 > *Akira patches menu* adds an in-app **Settings → Akira patches** screen (categorized, backed by a cached `AkiraRuntime` v2 store that persists across sign-out) to toggle installed runtime patches on/off without reinstalling (APK-level patches like *Disable tracking and analytics* and *MicroG-RE support* are build-time only).
-> **Off by default:** *AMOLED dark theme*, *Enable pinch-to-zoom*, *Instant dialogue*, *Customize navigation bar*, *Mute Code Duel music*, *Quiz study helper*, *Skip onboarding tours*, *Unlock Lynx Advent calendar* (`1.0.11+`), *Enable developer tools* (`/billing-debug`, `/devconsole`, `chrome://inspect`), *Fast startup*, *Disable push notification prompts* (including local reminder nags), and *MicroG-RE support*.
+> **Off by default:** *AMOLED dark theme*, *Enable pinch-to-zoom*, *Custom text size*, *Reduce motion*, *Allow screen rotation*, *Instant dialogue*, *Customize navigation bar*, *Mute Code Duel music*, *Quiz study helper*, *Skip completion screens*, *Skip onboarding tours*, *Unlock Lynx Advent calendar* (`1.0.11+`), *Enable developer tools* (`/billing-debug`, `/devconsole`, `chrome://inspect`), *Fast startup*, *Keep screen awake*, *Disable push notification prompts* (including local reminder nags), and *MicroG-RE support*.
 > Chapter lessons, exercises, and copyable code blocks are enabled via *Unlock curriculum map*, *Unlimited energy*, and *Copy code button*, and all patches include an internal Pairip license check bypass so sideloaded builds start cleanly.
 > Server-enforced features (Code Duel daily cap, Full Access, certification exams, unclaimed avatar asset claims, backend League XP boost, and the static Daily Quests placeholder UI) remain controlled by W3Schools' servers.
 
@@ -66,13 +66,18 @@ Technical notes, bytecode hooks, regex targets, and client/server scope live in 
 - [Akira patches menu](docs/akira-patches-menu.md)
 - [Unlimited energy](docs/unlimited-energy.md)
 - [Unlock curriculum map](docs/unlock-curriculum-map.md)
+- [Remember lesson position](docs/remember-lesson-position.md)
 - [Copy code button](docs/copy-code-button.md)
 - [Quiz study helper](docs/quiz-study-helper.md)
+- [Skip completion screens](docs/skip-completion-screens.md)
 - [Bypass forced updates](docs/bypass-forced-updates.md)
 - [Disable tracking and analytics](docs/disable-telemetry.md)
 - [Hide upgrade prompts](docs/hide-upgrade-prompts.md)
 - [AMOLED dark theme](docs/amoled-dark-theme.md)
 - [Enable pinch-to-zoom](docs/enable-pinch-to-zoom.md)
+- [Custom text size](docs/custom-text-size.md)
+- [Reduce motion](docs/reduce-motion.md)
+- [Allow screen rotation](docs/allow-screen-rotation.md)
 - [Instant dialogue](docs/instant-dialogue.md)
 - [Customize navigation bar](docs/customize-navigation-bar.md)
 - [Mute Code Duel music](docs/mute-duel-music.md)
@@ -80,6 +85,7 @@ Technical notes, bytecode hooks, regex targets, and client/server scope live in 
 - [Unlock Lynx Advent calendar](docs/unlock-advent-calendar.md)
 - [Enable developer tools](docs/enable-developer-tools.md)
 - [Fast startup](docs/fast-startup.md)
+- [Keep screen awake](docs/keep-screen-awake.md)
 - [Disable push notification prompts](docs/disable-push-prompts.md)
 - [MicroG-RE support](docs/microg-re-support.md)
 - [Pairip bypass & client/server boundaries](docs/pairip-and-limitations.md)
