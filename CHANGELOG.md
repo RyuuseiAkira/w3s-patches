@@ -1,3 +1,9 @@
+## [1.3.0-dev.12](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.11...v1.3.0-dev.12) (2026-12-05)
+
+### ✨ New Features
+
+* add Wave 3 patches (lesson memory, TextZoom, skip completion, reduce motion, rotation, keep awake) ([8ad063f](https://github.com/RyuuseiAkira/w3s-patches/commit/8ad063fb9e6414510fc816af00c56016f9aab18a))
+
 ## [1.3.0-dev.11](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.10...v1.3.0-dev.11) (2026-12-04)
 
 ### ✨ New Features

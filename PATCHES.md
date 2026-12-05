@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.3.0-dev.11** (`dev`) · **19 patches** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.3.0-dev.12** (`dev`) · **25 patches** · back to [README](README.md)
 
 ---
 
@@ -15,8 +15,10 @@
 |----------|----------------|
 | **AMOLED dark theme** | Replaces dark-mode charcoal surfaces with true #000000 black and syncs the native status bar color when Dark theme is active. Can be toggled live in Settings -&gt; Akira patches. |
 | **Akira patches menu** | Adds an "Akira patches" menu in Profile -&gt; Settings, matching the app UI, to turn installed runtime patches and sub-options on/off grouped by category, plus Export/Import backup and Debug info.<br><sub>Options: Start with patches enabled, Menu title</sub> |
+| **Allow screen rotation** | Removes the portrait orientation lock on MainActivity in AndroidManifest.xml so W3Schools can rotate to landscape and display its responsive side navigation. Applied at APK build time (not runtime-toggleable).<br><sub>Options: Rotation mode</sub> |
 | **Bypass forced updates** | Prevents remote minimumClientBuild version lockouts and disables Play in-app review prompts on sideloaded builds. Can be toggled on/off in Settings -&gt; Akira patches. |
 | **Copy code button** | Adds a one-tap Copy button to lesson and quiz code blocks so snippets copy cleanly on mobile. Can be toggled on/off in Settings -&gt; Akira patches. |
+| **Custom text size** | Enables Android's native Capacitor TextZoom plugin (85%, 100%, 115%, 130%, or System font size) with live switching in Settings -&gt; Akira patches. Note: fixed-height pixel buttons may clip at 130%.<br><sub>Options: Text scale</sub> |
 | **Customize navigation bar** | Hides selected competitive and promotional navigation items (Code Clash, Weekly Quests, Leaderboard / League, and Certificates) across the bottom tab bar and tablet side navigation. Initial choices can be toggled live in Settings -&gt; Akira patches.<br><sub>Options: Hide Code Clash &amp; Quests, Hide Leaderboard / League, Hide Certificates (tablet/landscape)</sub> |
 | **Disable push notification prompts** | Prevents startup push notification permission prompts, device-token registration, and local streak/energy reminder nags on sideloaded builds. Trade-off: push and local reminders will not be received. Can be toggled on/off in Settings -&gt; Akira patches. |
 | **Disable tracking and analytics** | Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer harvesting, RevenueCat diagnostic telemetry, and WebView Google Tag Manager while preserving login and billing. Applied at APK build time (not runtime-toggleable).<br><sub>Options: Disable Meta AppEvents &amp; AdServices, Disable RevenueCat diagnostics &amp; events, Disable Google Tag Manager</sub> |
@@ -25,9 +27,13 @@
 | **Fast startup** | Boots immediately from cached app config and refreshes in the background instead of blocking cold startup on network. Trade-off: remote config changes apply on the next launch. Can be toggled on/off in Settings -&gt; Akira patches. |
 | **Hide upgrade prompts** | Hides the Explore plans upsell card on Streak, Go unlimited in Code Duel, Unlock quests in Daily Quests, and the Billing row in Settings. Can be toggled on/off in Settings -&gt; Akira patches. |
 | **Instant dialogue** | Renders Lynx speech bubbles and lesson intros immediately instead of revealing text character-by-character. Can be toggled on/off in Settings -&gt; Akira patches. |
+| **Keep screen awake** | Adds WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON in BridgeActivity.onResume so the screen stays awake while reading lessons and code examples. Applied at APK build time (not runtime-toggleable). |
 | **MicroG-RE support** | Redirects Google Play Services and Credential Manager to MicroG-RE (or a custom GmsCore vendor group ID) with package and signature spoofing so Google Sign-In works on re-signed builds. Applied at APK build time (not runtime-toggleable).<br><sub>Options: GmsCore vendor group ID</sub> |
 | **Mute Code Duel music** | Defaults Code Duel background music to muted when no explicit preference has been saved, while still respecting the in-game audio toggle and preserving your choice across sign-out. Can be toggled on/off in Settings -&gt; Akira patches. |
 | **Quiz study helper** | Adds Fill answer and Learn why controls before submitting and unlocks Show answer across all quiz question types when you get stuck. Can be toggled on/off in Settings -&gt; Akira patches. |
+| **Reduce motion** | Eliminates CSS transitions and UI animations (while keeping loading spinners) and reports prefers-reduced-motion: reduce to Code Clash badges and Code Duel tickers. Phaser map walk/camera tweens remain unaffected. Can be toggled live in Settings -&gt; Akira patches. |
+| **Remember lesson position** | Unlocks W3Schools' built-in last-visited lesson memory for free accounts so Lynx snaps back to where you left off on the map instead of resetting to Lesson 1. Can be toggled on/off in Settings -&gt; Akira patches. |
+| **Skip completion screens** | Automatically invokes Collect XP on the lesson completion screen and skips both haptic count-up animations so XP, lesson unlocks, and map auto-walk apply immediately. Can be toggled on/off in Settings -&gt; Akira patches. |
 | **Skip onboarding tours** | Suppresses spotlight tours on Home and Advent, map chest intro popups, and the Code Duel battle intro modal. Can be toggled on/off in Settings -&gt; Akira patches. |
 | **Unlimited energy** | Bypasses client-side energy consumption, reports full charges, and shows the unlimited energy UI. Can be toggled on/off in Settings -&gt; Akira patches. |
 | **Unlock Lynx Advent calendar** | Unlocks the 24-door Lynx Advent Calendar tab year-round, unfreezes missed past doors, unlocks future doors so all 24 activities are playable, and enables w3s-advent-dev-date outside dev builds. Can be toggled on/off in Settings -&gt; Akira patches. |
