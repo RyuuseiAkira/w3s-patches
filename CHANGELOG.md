@@ -1,3 +1,9 @@
+## [1.3.0-dev.13](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.12...v1.3.0-dev.13) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* default reduce motion, instant dialogue, and mute duel music toggles to off ([5039bed](https://github.com/RyuuseiAkira/w3s-patches/commit/5039bed7a9c76aeb813bd079849010d44b92d3e3))
+
 ## [1.3.0-dev.12](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.11...v1.3.0-dev.12) (2026-12-05)
 
 ### ✨ New Features
