@@ -49,11 +49,29 @@ JS_PATCH_FILES = {
     "DisablePushPromptsPatch.kt": "misc/notifications/DisablePushPromptsPatch.kt",
     "AmoledDarkThemePatch.kt": "misc/theme/AmoledDarkThemePatch.kt",
     "CustomTextSizePatch.kt": "misc/ui/CustomTextSizePatch.kt",
+    "DefaultStartTabPatch.kt": "misc/ui/DefaultStartTabPatch.kt",
+    "CleanTopBarPatch.kt": "misc/ui/CleanTopBarPatch.kt",
     "InstantDialoguePatch.kt": "misc/ui/InstantDialoguePatch.kt",
     "CustomizeNavigationBarPatch.kt": "misc/ui/CustomizeNavigationBarPatch.kt",
     "MuteDuelMusicPatch.kt": "misc/ui/MuteDuelMusicPatch.kt",
     "AkiraPatchesSettingsPatch.kt": "misc/settings/AkiraPatchesSettingsPatch.kt",
 }
+
+DARK_THEME_PALETTES: list[dict[str, object]] = [
+    {"id": "amoled", "label": "AMOLED Black", "className": "akira-amoled", "baseHex": "#000000", "backgroundHsl": "0 0% 0%", "tintHueDeg": None, "tintSatPct": None, "baseL": 0.0, "minL": 0.0, "maxL": 0.12, "elevationScale": 0.25},
+    {"id": "midnight", "label": "Midnight Navy", "className": "akira-theme-midnight", "baseHex": "#0b1120", "backgroundHsl": "222 47% 8%", "tintHueDeg": 222.0, "tintSatPct": 47.0, "baseL": 0.085, "minL": 0.07, "maxL": 0.22, "elevationScale": 0.55},
+    {"id": "nord", "label": "Nord", "className": "akira-theme-nord", "baseHex": "#2e3440", "backgroundHsl": "220 16% 22%", "tintHueDeg": 220.0, "tintSatPct": 16.0, "baseL": 0.22, "minL": 0.19, "maxL": 0.33, "elevationScale": 0.45},
+    {"id": "catppuccin", "label": "Catppuccin", "className": "akira-theme-catppuccin", "baseHex": "#1e1e2e", "backgroundHsl": "240 21% 15%", "tintHueDeg": 240.0, "tintSatPct": 21.0, "baseL": 0.15, "minL": 0.12, "maxL": 0.28, "elevationScale": 0.50},
+    {"id": "gruvbox", "label": "Gruvbox", "className": "akira-theme-gruvbox", "baseHex": "#1d2021", "backgroundHsl": "195 6% 12%", "tintHueDeg": 24.0, "tintSatPct": 7.0, "baseL": 0.145, "minL": 0.11, "maxL": 0.27, "elevationScale": 0.50},
+]
+
+CUSTOM_FONT_REQUIRED_CSS_VARS = (
+    "--font-pixel:",
+    "--font-font-pixel:",
+    "--font-mono:",
+    "--font-font-mono:",
+    "--font-geist:",
+)
 
 OPTIONAL_LEGACY_JS_PREFIXES = (
     "UnlockAdventCalendarPatch.kt.",
@@ -108,11 +126,12 @@ def akira_string_expr(key: str, default_val: str) -> str:
     return f'(globalThis.__w3sAkira?.v("{key}","{default_val}")??"{default_val}")'
 
 
-def parse_manifest_activities(axml: bytes) -> list[dict[str, object]]:
+def parse_manifest_info(axml: bytes) -> tuple[dict[str, object], list[dict[str, object]]]:
     if len(axml) < 8 or struct.unpack_from("<H", axml, 0)[0] != 0x0003:
-        return []
+        return {}, []
     off = 8
     strings: list[str] = []
+    manifest_attrs: dict[str, object] = {}
     activities: list[dict[str, object]] = []
     while off + 8 <= len(axml):
         ctype, hsize, csize = struct.unpack_from("<HHI", axml, off)
@@ -145,7 +164,7 @@ def parse_manifest_activities(axml: bytes) -> list[dict[str, object]]:
         elif ctype == 0x0102:
             _, name_idx, astart, asize, acount = struct.unpack_from("<iiHHH", axml, off + 16)
             tag = strings[name_idx] if 0 <= name_idx < len(strings) else ""
-            if tag == "activity":
+            if tag in ("manifest", "activity"):
                 attrs: dict[str, object] = {}
                 for i in range(acount):
                     a = off + 16 + astart + i * asize
@@ -157,9 +176,12 @@ def parse_manifest_activities(axml: bytes) -> list[dict[str, object]]:
                         attrs[key] = strings[data]
                     else:
                         attrs[key] = data
-                activities.append(attrs)
+                if tag == "manifest":
+                    manifest_attrs = attrs
+                else:
+                    activities.append(attrs)
         off += csize
-    return activities
+    return manifest_attrs, activities
 
 
 def load_shared_ident() -> str:
@@ -232,7 +254,8 @@ def extract_balanced_calls(src: str, marker: str) -> list[str]:
 
 def load_bootstrap_snippets() -> list[str]:
     runtime_src = (KOTLIN_SRC / "shared/AkiraRuntime.kt").read_text(encoding="utf-8")
-    all_consts = dict(re.findall(r'const val ((?:KEY|SUBKEY)_\w+)\s*=\s*"([^"]+)"', runtime_src))
+    all_consts = dict(re.findall(r'const val ((?:KEY|SUBKEY)_\w+|HELPER_GLOBAL)\s*=\s*"([^"]+)"', runtime_src))
+    class_map_js = "{" + ",".join(f'{p["id"]}:"{p["className"]}"' for p in DARK_THEME_PALETTES) + "}"
     q3 = '"""'
     snippets: list[str] = []
     for patch_file in sorted(KOTLIN_SRC.rglob("*Patch.kt")):
@@ -240,14 +263,23 @@ def load_bootstrap_snippets() -> list[str]:
         for m in re.finditer(rf"internal const val \w+_BOOTSTRAP_SNIPPET\s*=\s*{q3}([\s\S]*?){q3}", src):
             snippets.append(m.group(1).replace("${'$'}", "$"))
         for m in re.finditer(rf"fun \w+BootstrapSnippet\([^)]*\):\s*String\s*\{{[\s\S]*?return {q3}([\s\S]*?){q3}", src):
-            body = m.group(1).replace("${'$'}", "$").replace("$safeScale", "5")
+            body = (
+                m.group(1)
+                .replace("${'$'}", "$")
+                .replace("$safeScale", "5")
+                .replace("$classMapJs", class_map_js)
+                .replace("$escapedDefault", "amoled")
+                .replace("$safeDefault", "amoled")
+                .replace("$safeUi", "sans")
+                .replace("$safeCode", "jetbrains")
+            )
             for cname, cval in all_consts.items():
                 body = body.replace(f"${{AkiraRuntime.{cname}}}", cval)
             snippets.append(body)
     return snippets
 
 
-def load_akira_toggle_specs() -> tuple[list[dict[str, object]], dict[str, str]]:
+def load_akira_toggle_specs() -> tuple[list[dict[str, object]], dict[str, str], dict[str, str]]:
     runtime_src = (KOTLIN_SRC / "shared/AkiraRuntime.kt").read_text(encoding="utf-8")
     key_consts = dict(re.findall(r'const val (KEY_\w+)\s*=\s*"([^"]+)"', runtime_src))
     subkey_consts = dict(re.findall(r'const val (SUBKEY_\w+)\s*=\s*"([^"]+)"', runtime_src))
@@ -276,10 +308,28 @@ def load_akira_toggle_specs() -> tuple[list[dict[str, object]], dict[str, str]]:
                     {"l": cm.group(1), "v": cm.group(2)}
                     for cm in re.finditer(r'AkiraChoiceSpec\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)', sub_body)
                 ]
+                if not choices and "DARK_THEME_PALETTES.map" in sub_body:
+                    choices = [{"l": str(p["label"]), "v": str(p["id"])} for p in DARK_THEME_PALETTES]
                 if choices:
-                    subs.append({"key": subkey_consts[sk_m.group(1)], "title": st_m.group(1), "kind": "choice", "def": "5", "opts": choices})
+                    subs.append(
+                        {
+                            "key": subkey_consts[sk_m.group(1)],
+                            "title": st_m.group(1),
+                            "kind": "choice",
+                            "def": choices[0]["v"],
+                            "opts": choices,
+                        }
+                    )
                 else:
-                    subs.append({"key": subkey_consts[sk_m.group(1)], "title": st_m.group(1), "kind": "bool", "def": True})
+                    def_b = re.search(r"defaultBoolean\s*=\s*(true|false)", sub_body)
+                    subs.append(
+                        {
+                            "key": subkey_consts[sk_m.group(1)],
+                            "title": st_m.group(1),
+                            "kind": "bool",
+                            "def": (def_b.group(1) == "true") if def_b else True,
+                        }
+                    )
             specs.append(
                 {
                     "key": key_consts[key_m.group(1)],
@@ -291,19 +341,25 @@ def load_akira_toggle_specs() -> tuple[list[dict[str, object]], dict[str, str]]:
                     "subs": subs,
                 }
             )
-    return specs, key_consts
+    return specs, key_consts, subkey_consts
 
 
-def generate_amoled_css_override(css_texts: list[str]) -> tuple[str, int]:
+def generate_palette_css_override(css_texts: list[str], palette: dict[str, object]) -> tuple[str, int]:
     overrides: dict[str, str] = {
-        "--background": "0 0% 0%",
-        "--base-background": "#000000",
-        "--clash-bg": "#000000",
+        "--background": str(palette["backgroundHsl"]),
+        "--base-background": str(palette["baseHex"]),
+        "--clash-bg": str(palette["baseHex"]),
     }
     explicit = set(overrides.keys())
     dark_block_rx = re.compile(r"\.dark\{([^}]+)\}")
     hex_rx = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
     hsl_rx = re.compile(r"^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$")
+    tint_h = palette["tintHueDeg"]
+    tint_s = palette["tintSatPct"]
+    base_l = float(palette["baseL"])
+    min_l = float(palette["minL"])
+    max_l = float(palette["maxL"])
+    elev = float(palette["elevationScale"])
 
     for css in css_texts:
         for block in dark_block_rx.finditer(css):
@@ -324,7 +380,13 @@ def generate_amoled_css_override(css_texts: list[str]) -> tuple[str, int]:
                         r, g, b = (int(digits[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
                     h, l, s = colorsys.rgb_to_hls(r, g, b)
                     if 0.03 <= l <= 0.35 and s < 0.12:
-                        nr, ng, nb = colorsys.hls_to_rgb(h, l * 0.25, s)
+                        if tint_h is None or tint_s is None:
+                            out_h, out_s, out_l = h, s, l * elev
+                        else:
+                            out_h = float(tint_h) / 360.0
+                            out_s = float(tint_s) / 100.0
+                            out_l = max(min_l, min(max_l, base_l + (l - 0.12) * elev))
+                        nr, ng, nb = colorsys.hls_to_rgb(out_h, out_l, out_s)
                         overrides[prop_name] = f"#{round(nr * 255):02x}{round(ng * 255):02x}{round(nb * 255):02x}"
                     continue
                 sm = hsl_rx.match(prop_val)
@@ -332,11 +394,30 @@ def generate_amoled_css_override(css_texts: list[str]) -> tuple[str, int]:
                     h_s, s_s, l_s = sm.group(1), sm.group(2), sm.group(3)
                     s_v, l_v = float(s_s), float(l_s)
                     if s_v <= 12.0 and 3.0 <= l_v <= 35.0:
-                        scaled_l = f"{l_v * 0.25:.2f}".rstrip("0").rstrip(".")
-                        overrides[prop_name] = f"{h_s} {s_s}% {scaled_l}%"
+                        if tint_h is None or tint_s is None:
+                            scaled_l = f"{l_v * elev:.2f}".rstrip("0").rstrip(".")
+                            overrides[prop_name] = f"{h_s} {s_s}% {scaled_l}%"
+                        else:
+                            mapped_l = max(min_l, min(max_l, base_l + (l_v / 100.0 - 0.12) * elev)) * 100.0
+                            fmt = lambda x: f"{x:.2f}".rstrip("0").rstrip(".")
+                            overrides[prop_name] = f"{fmt(float(tint_h))} {fmt(float(tint_s))}% {fmt(mapped_l)}%"
 
     body = ";".join(f"{k}:{v}" for k, v in overrides.items())
-    return f"html.dark.akira-amoled{{{body}}}", len(overrides)
+    return f'html.dark.{palette["className"]}{{{body}}}', len(overrides)
+
+
+def generate_amoled_css_override(css_texts: list[str]) -> tuple[str, int]:
+    return generate_palette_css_override(css_texts, DARK_THEME_PALETTES[0])
+
+
+def generate_dark_theme_css_overrides(css_texts: list[str]) -> tuple[str, dict[str, int]]:
+    blocks: list[str] = []
+    counts: dict[str, int] = {}
+    for palette in DARK_THEME_PALETTES:
+        css, count = generate_palette_css_override(css_texts, palette)
+        blocks.append(css)
+        counts[str(palette["id"])] = count
+    return "".join(blocks), counts
 
 
 def enable_capacitor_zoom_json(raw_json: str) -> str:
@@ -385,11 +466,16 @@ def replace_match(text: str, match: re.Match[str], replacement: str) -> str:
     return text[: match.start()] + replacement + text[match.end() :]
 
 
-def iter_dex_methods(dex_bytes: bytes, target_classes: set[str]) -> set[tuple[str, str, str]]:
+def iter_dex_symbols(
+    dex_bytes: bytes,
+    target_classes: set[str],
+) -> tuple[set[tuple[str, str, str]], set[str], set[tuple[str, str, str]]]:
     _, string_ids_off = struct.unpack_from("<II", dex_bytes, 56)
     _, type_ids_off = struct.unpack_from("<II", dex_bytes, 64)
     _, proto_ids_off = struct.unpack_from("<II", dex_bytes, 72)
+    field_ids_size, field_ids_off = struct.unpack_from("<II", dex_bytes, 80)
     method_ids_size, method_ids_off = struct.unpack_from("<II", dex_bytes, 88)
+    class_defs_size, class_defs_off = struct.unpack_from("<II", dex_bytes, 96)
 
     def read_uleb128(off: int) -> tuple[int, int]:
         res = 0
@@ -433,7 +519,20 @@ def iter_dex_methods(dex_bytes: bytes, target_classes: set[str]) -> set[tuple[st
         method_name = get_str(name_idx)
         if cls_name in target_classes:
             methods.add((cls_name, method_name, get_proto(proto_idx)))
-    return methods
+
+    defined_classes: set[str] = set()
+    for i in range(class_defs_size):
+        cls_idx = struct.unpack_from("<I", dex_bytes, class_defs_off + i * 32)[0]
+        defined_classes.add(get_type(cls_idx))
+
+    fields: set[tuple[str, str, str]] = set()
+    for i in range(field_ids_size):
+        cls_idx, type_idx, name_idx = struct.unpack_from("<HHI", dex_bytes, field_ids_off + i * 8)
+        cls_name = get_type(cls_idx)
+        if cls_name in target_classes:
+            fields.add((cls_name, get_str(name_idx), get_type(type_idx)))
+
+    return methods, defined_classes, fields
 
 
 def load_base_apk(target_path: Path) -> bytes:
@@ -480,6 +579,8 @@ def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str], snippets: li
             "      head: {},"
             "      documentElement: {"
             "        classList: {"
+            "          add: (...cls) => { for (const c of cls) classes.add(c); },"
+            "          remove: (...cls) => { for (const c of cls) classes.delete(c); },"
             "          toggle: (cls, force) => { force ? classes.add(cls) : classes.delete(cls); },"
             "          contains: cls => classes.has(cls),"
             "        },"
@@ -498,10 +599,24 @@ def run_js_syntax_and_runtime_check(patched_chunks: dict[str, str], snippets: li
             "assert.strictEqual(b1.__w3sAkira.v('enablePinchZoom.maxScale', '5'), '5');"
             "assert.strictEqual(reads, 1, 'Expected single cached localStorage read');"
             "assert.strictEqual(classes.has('akira-amoled'), true);"
+            "assert.strictEqual(classes.has('akira-ui-sans'), true);"
             "assert.strictEqual(classes.has('akira-reduce-motion'), false);"
             "assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, false);"
             "assert.strictEqual(b1.matchMedia('(prefers-color-scheme: dark)').matches, false);"
             "assert.strictEqual(meta.content.includes('maximum-scale=5'), true);"
+            "for (const [pal, cls] of [['midnight','akira-theme-midnight'],['nord','akira-theme-nord'],['catppuccin','akira-theme-catppuccin'],['gruvbox','akira-theme-gruvbox']]) {"
+            "  b1.__w3sAkira.s({ 'amoledDarkTheme.palette': pal });"
+            "  assert.strictEqual(classes.has(cls), true, 'Expected class ' + cls);"
+            "  assert.strictEqual(classes.has('akira-amoled'), false);"
+            "}"
+            "b1.__w3sAkira.s({ 'customFont.ui': 'mono', 'customFont.code': 'sysmono' });"
+            "assert.strictEqual(classes.has('akira-ui-mono'), true);"
+            "assert.strictEqual(classes.has('akira-ui-sans'), false);"
+            "assert.strictEqual(classes.has('akira-code-sysmono'), true);"
+            "b1.__w3sAkira.s({ customFont: false });"
+            "assert.strictEqual(classes.has('akira-ui-mono'), false);"
+            "assert.strictEqual(classes.has('akira-code-sysmono'), false);"
+            "b1.__w3sAkira.r();"
             "const s1 = b1.__w3sAkira.snap();"
             "assert.strictEqual(b1.__w3sAkira.snap(), s1, 'snap() must be referentially stable');"
             "let notified = 0;"
@@ -643,7 +758,7 @@ def build_grouped_sections_js(specs: list[dict[str, object]]) -> str:
 def verify(target_path: Path) -> int:
     shared_ident = load_shared_ident()
     rx_by_patch = {name: load_kotlin_regexes(rel, shared_ident) for name, rel in JS_PATCH_FILES.items()}
-    toggle_specs, runtime_keys = load_akira_toggle_specs()
+    toggle_specs, runtime_keys, runtime_subkeys = load_akira_toggle_specs()
     snippets = load_bootstrap_snippets()
     named_dex_fps, string_dex_fps = load_dex_fingerprints()
     base_bytes = load_base_apk(target_path)
@@ -656,6 +771,7 @@ def verify(target_path: Path) -> int:
     patched_chunks: dict[str, str] = {}
     all_chunks: dict[str, str] = {}
     css_by_name: dict[str, str] = {}
+    composition_mismatches: list[str] = []
     capacitor_config_raw: str | None = None
     manifest_raw: bytes | None = None
 
@@ -988,19 +1104,80 @@ def verify(target_path: Path) -> int:
                     hits["DisablePushPromptsPatch.kt.LOCAL_REMINDERS_SYNC_REGEX"].append(name)
                     changed = True
 
-            # AmoledDarkThemePatch (StatusBar)
+            # AmoledDarkThemePatch (StatusBar multi-palette + live sync)
             rx_am = rx_by_patch["AmoledDarkThemePatch.kt"]
             en_am = akira_enabled_expr("amoledDarkTheme")
+            pal_am = akira_string_expr("amoledDarkTheme.palette", "amoled")
+            color_map_js = "{" + ",".join(f'{p["id"]}:"{p["baseHex"]}"' for p in DARK_THEME_PALETTES) + "}"
             if "StatusBar" in content and '"#2c2c2c"' in content:
                 m_am = rx_am["STATUS_BAR_DARK_COLOR_REGEX"].search(content)
                 if m_am:
+                    fn_name, state_var = m_am.group(2), m_am.group(4)
+                    color_expr = f'({en_am}?({color_map_js}[{pal_am}]||"#000000"):"#2c2c2c")'
+                    sub_hook = f';{fn_name}.__a||globalThis.__w3sAkira?.sub&&({fn_name}.__a=globalThis.__w3sAkira.sub(()=>({fn_name}({state_var}.dark))))'
                     content = replace_match(
                         content,
                         m_am,
-                        f'{m_am.group(1)}({en_am}?"#000000":"#2c2c2c"){m_am.group(3)}',
+                        f"{m_am.group(1)}{color_expr}{m_am.group(5)}{sub_hook}{m_am.group(7)}",
                     )
                     hits["AmoledDarkThemePatch.kt.STATUS_BAR_DARK_COLOR_REGEX"].append(name)
                     changed = True
+
+            # DefaultStartTabPatch
+            rx_ds = rx_by_patch["DefaultStartTabPatch.kt"]
+            en_ds = akira_enabled_expr("defaultStartTab")
+            rt_ds = akira_string_expr("defaultStartTab.route", "/home")
+            if "fetchAuthSession" in content and 'replace("/home")' in content:
+                m_ds = rx_ds["COLD_START_HOME_REDIRECT_REGEX"].search(content)
+                if m_ds:
+                    allowed_js = '["/home","/duel","/daily-quests","/league","/profile","/advent"]'
+                    target_expr = f'((__r=>{en_ds}&&{allowed_js}.includes(__r)?__r:"/home")(String({rt_ds})))'
+                    content = replace_match(content, m_ds, f"{m_ds.group(1)}{target_expr}{m_ds.group(3)}")
+                    hits["DefaultStartTabPatch.kt.COLD_START_HOME_REDIRECT_REGEX"].append(name)
+                    changed = True
+
+            # CleanTopBarPatch (+ verify order-independent composition with UnlimitedEnergyPatch)
+            rx_ct = rx_by_patch["CleanTopBarPatch.kt"]
+            en_ct = akira_enabled_expr("cleanTopBar")
+            hx_ct = akira_enabled_expr("cleanTopBar.hideXp", default_enabled=False)
+            hs_ct = akira_enabled_expr("cleanTopBar.hideStreak", default_enabled=True)
+            he_ct = akira_enabled_expr("cleanTopBar.hideEnergy", default_enabled=False)
+            if "EnergyTopBarBatteryIcon" in content and "flex w-full flex-col gap-1" in content:
+                m_ct = rx_ct["TOPBAR_STATS_ARRAY_END_REGEX"].search(content)
+                if m_ct:
+                    ct_rep = (
+                        f'{m_ct.group(1)}.filter(__i=>!({en_ct}&&("xp"===__i.key&&{hx_ct}||"streak"===__i.key&&{hs_ct}||"energy"===__i.key&&{he_ct})))'
+                        f"{m_ct.group(2)}"
+                    )
+                    content = replace_match(content, m_ct, ct_rep)
+                    hits["CleanTopBarPatch.kt.TOPBAR_STATS_ARRAY_END_REGEX"].append(name)
+                    changed = True
+                    # Cross-check reverse order (CleanTopBar -> UnlimitedEnergy) on original chunk text
+                    raw_orig = base.read(entry).decode("utf-8", "replace")
+                    m_ct_rev = rx_ct["TOPBAR_STATS_ARRAY_END_REGEX"].search(raw_orig)
+                    rev_text = (
+                        replace_match(
+                            raw_orig,
+                            m_ct_rev,
+                            f'{m_ct_rev.group(1)}.filter(__i=>!({en_ct}&&("xp"===__i.key&&{hx_ct}||"streak"===__i.key&&{hs_ct}||"energy"===__i.key&&{he_ct}))){m_ct_rev.group(2)}',
+                        )
+                        if m_ct_rev
+                        else raw_orig
+                    )
+                    mt_rev = rx_ue["TOPBAR_ENERGY_REGEX"].search(rev_text)
+                    if mt_rev:
+                        rev_text = replace_match(
+                            rev_text,
+                            mt_rev,
+                            f'key:"energy",label:"Energy",href:"/energy",icon:{en_ue}?{mt_rev.group(3)}:({mt_rev.group(1)}),value:{en_ue}?{mt_rev.group(5)}:({mt_rev.group(4)})',
+                        )
+                    else:
+                        composition_mismatches.append(f"{name}: TOPBAR_ENERGY_REGEX failed after CleanTopBar")
+                    mh_rev = rx_ue["CURRICULUM_HEADER_ENERGY_REGEX"].search(rev_text)
+                    if mh_rev:
+                        rev_text = replace_match(rev_text, mh_rev, f"({en_ue}?{mh_rev.group(1)}:({mh_rev.group(0)}))")
+                    if rev_text != content:
+                        composition_mismatches.append(f"{name}: UnlimitedEnergy <-> CleanTopBar order mismatch")
 
             # InstantDialoguePatch
             rx_id = rx_by_patch["InstantDialoguePatch.kt"]
@@ -1188,17 +1365,30 @@ def verify(target_path: Path) -> int:
                     f"__akiraRt=globalThis.__w3sAkira||{{g:(k,f)=>f,v:(k,f)=>f,s:()=>{{}},r:()=>{{}},snap:()=>__akiraEmpty,sub:()=>()=>{{}},def:()=>!0}},"
                     f"[__akiraOpen,__setAkiraOpen]=(0,{react_mod}.useState)(!1),"
                     f"[__akiraDirty,__setAkiraDirty]=(0,{react_mod}.useState)(!1),"
+                    f"[__akiraNeedsReload,__setAkiraNeedsReload]=(0,{react_mod}.useState)(!1),"
                     f'[__akiraMsg,__setAkiraMsg]=(0,{react_mod}.useState)(""),'
                     f"[__akiraImp,__setAkiraImp]=(0,{react_mod}.useState)(!1),"
                     f'[__akiraTxt,__setAkiraTxt]=(0,{react_mod}.useState)(""),'
+                    f'[__akiraQ,__setAkiraQ]=(0,{react_mod}.useState)(""),'
+                    f'[__akiraCat,__setAkiraCat]=(0,{react_mod}.useState)("All"),'
+                    f"[__akiraConfirmReset,__setAkiraConfirmReset]=(0,{react_mod}.useState)(!1),"
                     f"__akiraCfg=(0,{react_mod}.useSyncExternalStore)(__akiraRt.sub,__akiraRt.snap,__akiraRt.snap),"
                     f'__akiraMaster="boolean"==typeof __akiraCfg.__enabled?__akiraCfg.__enabled:__akiraRt.def(),'
-                    f"__akiraSave=__next=>{{__akiraRt.s(__next),__setAkiraDirty(!0);try{{(0,{haptics_mod}.getHapticsEnabled)()&&(0,{haptics_mod}.selectionHaptic)()}}catch{{}}}},"
-                    f'__akiraReset=()=>{{Object.keys(__akiraCfg).length>0&&(__akiraSave({{}}),__setAkiraMsg("Reset to build defaults."))}},'
+                    f"__akiraSecs={build_grouped_sections_js(toggle_specs)},"
+                    f"__akiraTotal=__akiraSecs.reduce((__n,__s)=>__n+__s.items.length,0),"
+                    f'__akiraActive=__akiraMaster?__akiraSecs.reduce((__n,__s)=>__n+__s.items.filter(__p=>"boolean"==typeof __akiraCfg[__p.key]?__akiraCfg[__p.key]:__p.def).length,0):0,'
+                    f"__akiraHasReload=__akiraSecs.some(__s=>__s.items.some(__p=>__p.reload)),"
+                    f'__akiraCats=["All","Active",...__akiraSecs.map(__s=>__s.cat)],'
+                    f"__akiraNormQ=__akiraQ.trim().toLowerCase(),"
+                    f'__akiraFiltered=__akiraSecs.map(__sec=>{{if("All"!==__akiraCat&&"Active"!==__akiraCat&&__sec.cat!==__akiraCat)return null;let __items=__sec.items.filter(__p=>{{let __pOn="boolean"==typeof __akiraCfg[__p.key]?__akiraCfg[__p.key]:__p.def;if("Active"===__akiraCat&&(!__akiraMaster||!__pOn))return!1;if(!__akiraNormQ)return!0;let __hay=(__p.title+" "+__p.desc+" "+__sec.cat+" "+__p.subs.map(__s=>__s.title).join(" ")).toLowerCase();return __hay.includes(__akiraNormQ)}});return __items.length?{{cat:__sec.cat,items:__items}}:null}}).filter(Boolean),'
+                    f"__akiraShown=__akiraFiltered.reduce((__n,__s)=>__n+__s.items.length,0),"
+                    f"__akiraSave=(__next,__reload)=>{{__akiraRt.s(__next),__setAkiraDirty(!0),__reload&&__setAkiraNeedsReload(!0),__setAkiraConfirmReset(!1);try{{(0,{haptics_mod}.getHapticsEnabled)()&&(0,{haptics_mod}.selectionHaptic)()}}catch{{}}}},"
+                    f'__akiraReset=()=>{{Object.keys(__akiraCfg).length>0?__setAkiraConfirmReset(!0):__setAkiraMsg("Already at build defaults.")}},'
+                    f'__akiraDoReset=()=>{{__akiraSave({{}},!0),__setAkiraMsg("Reset to build defaults.")}},'
                     f'__akiraCopy=(__t,__okMsg)=>{{let __fb=()=>{{try{{let __ta=document.createElement("textarea");__ta.value=__t,__ta.style.cssText="position:fixed;left:-9999px;opacity:0",document.body.appendChild(__ta),__ta.select(),document.execCommand("copy"),__ta.remove(),__setAkiraMsg(__okMsg)}}catch{{__setAkiraMsg("Clipboard unavailable.")}}}};navigator.clipboard?.writeText?navigator.clipboard.writeText(__t).then(()=>__setAkiraMsg(__okMsg),__fb):__fb()}},'
                     f'__akiraExport=()=>__akiraCopy(JSON.stringify(__akiraCfg,null,2),"Copied settings JSON to clipboard."),'
-                    f'__akiraDebug=()=>__akiraCopy(JSON.stringify({{bundle:"w3s-patches",toggles:{len(toggle_specs)},master:__akiraMaster,overrides:__akiraCfg,path:globalThis.location?.pathname||"",ua:globalThis.navigator?.userAgent||""}},null,2),"Copied debug info to clipboard."),'
-                    f'__akiraDoImp=()=>{{try{{let __raw=JSON.parse(__akiraTxt);if(!__raw||"object"!=typeof __raw||Array.isArray(__raw))throw 0;let __out={{}};for(let __k of Object.keys(__raw)){{if("__proto__"===__k||"constructor"===__k||"prototype"===__k)continue;let __v=__raw[__k];if("boolean"==typeof __v||"string"==typeof __v&&__v.length<=64)__out[__k]=__v}}__akiraSave(__out),__setAkiraImp(!1),__setAkiraTxt(""),__setAkiraMsg("Imported "+Object.keys(__out).length+" setting(s). Tap Apply & reload.")}}catch{{__setAkiraMsg("Invalid settings JSON.")}}}};'
+                    f'__akiraDebug=()=>__akiraCopy(JSON.stringify({{bundle:"w3s-patches",toggles:{len(toggle_specs)},active:__akiraActive,master:__akiraMaster,overrides:__akiraCfg,path:globalThis.location?.pathname||"",ua:globalThis.navigator?.userAgent||""}},null,2),"Copied debug info to clipboard."),'
+                    f'__akiraDoImp=()=>{{try{{let __raw=JSON.parse(__akiraTxt);if(!__raw||"object"!=typeof __raw||Array.isArray(__raw))throw 0;let __out={{}};for(let __k of Object.keys(__raw)){{if("__proto__"===__k||"constructor"===__k||"prototype"===__k)continue;let __v=__raw[__k];if("boolean"==typeof __v||"string"==typeof __v&&__v.length<=64)__out[__k]=__v}}__akiraSave(__out,!0),__setAkiraImp(!1),__setAkiraTxt(""),__setAkiraMsg("Imported "+Object.keys(__out).length+" setting(s). Tap Apply & reload.")}}catch{{__setAkiraMsg("Invalid settings JSON.")}}}};'
                 )
                 content = replace_match(content, m_hd, f"{m_hd.group(1)}{state_code}{m_hd.group(2)}")
 
@@ -1225,34 +1415,56 @@ def verify(target_path: Path) -> int:
                 hits["AkiraPatchesSettingsPatch.kt.VERSION_FOOTER_REGEX"].append(settings_name)
                 sw_fn, modal_mod = m_sw.group(1), m_fm.group(1)
                 helper_cls = "max-w-[275px] font-mono text-sm font-normal leading-[19.6px] text-[color:var(--profile-settings-helper-text)]"
-                sections_js = build_grouped_sections_js(toggle_specs)
                 sub_render = (
-                    f'__p.subs.length>0&&__akiraMaster&&__pOn&&(0,{jsx_mod}.jsx)("div",{{className:"ml-1 mt-1 flex flex-col gap-3 border-l-2 border-[color:var(--profile-settings-option-border)] pl-3.5",children:__p.subs.map(__s=>'
+                    f'__p.subs.length>0&&__akiraMaster&&__pOn&&(0,{jsx_mod}.jsx)("div",{{className:"ml-1 mt-1 flex flex-col gap-3 border-l-2 border-[color:var(--profile-settings-option-border)] pl-3",children:__p.subs.map(__s=>'
                     f'"bool"===__s.kind?(0,{jsx_mod}.jsxs)("div",{{className:"flex w-full items-center justify-between gap-3",children:['
                     f'(0,{jsx_mod}.jsx)("span",{{className:"font-mono text-xs text-[color:var(--base-text-primary)]",children:__s.title}}),'
-                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:"boolean"==typeof __akiraCfg[__s.key]?__akiraCfg[__s.key]:__s.def,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,[__s.key]:__v}}),ariaLabel:__s.title}})]}},__s.key):'
+                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:"boolean"==typeof __akiraCfg[__s.key]?__akiraCfg[__s.key]:__s.def,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,[__s.key]:__v}},__p.reload),ariaLabel:__s.title}})]}},__s.key):'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"flex w-full flex-col gap-2",children:['
                     f'(0,{jsx_mod}.jsx)("span",{{className:"font-mono text-xs text-[color:var(--profile-settings-helper-text)]",children:__s.title}}),'
-                    f'(0,{jsx_mod}.jsx)("div",{{className:"flex flex-wrap gap-2",children:__s.opts.map(__o=>{{let __cur="string"==typeof __akiraCfg[__s.key]?__akiraCfg[__s.key]:__s.def,__act=__cur===__o.v;return(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__akiraSave({{...__akiraCfg,[__s.key]:__o.v}}),className:"h-8 border-2 border-[color:var(--profile-settings-option-border)] px-2.5 font-pixel text-[10px] uppercase leading-none "+(__act?"bg-[color:var(--base-text-primary)] text-[color:var(--base-bg-card)]":"bg-[color:var(--base-bg-card)] text-[color:var(--base-text-primary)]"),children:__o.l}},__o.v)}})}})]}},__s.key))}})'
+                    f'(0,{jsx_mod}.jsx)("div",{{className:"flex flex-wrap gap-2",children:__s.opts.map(__o=>{{let __cur="string"==typeof __akiraCfg[__s.key]?__akiraCfg[__s.key]:__s.def,__act=__cur===__o.v;return(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__akiraSave({{...__akiraCfg,[__s.key]:__o.v}},__p.reload),className:"h-10 border-2 border-[color:var(--profile-settings-option-border)] px-3 font-pixel text-[10px] uppercase leading-none "+(__act?"bg-[color:var(--base-text-primary)] text-[color:var(--base-bg-card)]":"bg-[color:var(--base-bg-card)] text-[color:var(--base-text-primary)]"),children:__o.l}},__o.v)}})}})]}},__s.key))}})'
+                )
+                filter_controls = (
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-3",children:['
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"flex w-full items-center gap-2 border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-3",children:['
+                    f'(0,{jsx_mod}.jsx)("input",{{type:"search",value:__akiraQ,onChange:__e=>__setAkiraQ(__e.target.value),placeholder:"Search patches...","aria-label":"Search patches",className:"h-10 w-full min-w-0 bg-transparent font-mono text-xs text-[color:var(--base-text-primary)] outline-none"}}),'
+                    f'__akiraQ&&(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__setAkiraQ(""),className:"shrink-0 font-pixel text-[10px] uppercase leading-none text-[color:var(--profile-settings-helper-text)]",children:"Clear"}})]}}),'
+                    f'(0,{jsx_mod}.jsx)("div",{{className:"flex w-full items-center gap-2 overflow-x-auto py-1",children:__akiraCats.map(__c=>{{let __act=__akiraCat===__c;return(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__setAkiraCat(__c),className:"h-9 shrink-0 whitespace-nowrap rounded-sm border-2 border-[color:var(--profile-settings-option-border)] px-3 font-pixel text-[10px] uppercase leading-none "+(__act?"bg-[color:var(--base-text-primary)] text-[color:var(--base-bg-card)]":"bg-[color:var(--base-bg-card)] text-[color:var(--base-text-primary)]"),children:__c}},__c)}})}}),'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"flex w-full items-center justify-between gap-2",children:['
+                    f'(0,{jsx_mod}.jsx)("p",{{role:"status","aria-live":"polite",className:"font-mono text-xs text-[color:var(--profile-settings-helper-text)]",children:"Showing "+__akiraShown+" of "+__akiraTotal}}),'
+                    f'(__akiraNormQ||"All"!==__akiraCat)&&(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>{{__setAkiraQ(""),__setAkiraCat("All")}},className:"shrink-0 font-pixel text-[10px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Clear filters"}})]}})]}})'
                 )
                 items_render = (
-                    f'(0,{jsx_mod}.jsx)("div",{{className:"w-full flex flex-col gap-6",children:{sections_js}.map(__sec=>'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-5",children:[{filter_controls},'
+                    f'__akiraFiltered.length>0?(0,{jsx_mod}.jsx)("div",{{className:"w-full flex flex-col gap-6",children:__akiraFiltered.map(__sec=>'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-4",children:['
                     f'(0,{jsx_mod}.jsx)("p",{{className:"font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--profile-settings-helper-text)]",children:__sec.cat}}),'
                     f'(0,{jsx_mod}.jsx)("div",{{className:"w-full flex flex-col gap-5",children:__sec.items.map(__p=>{{let __pOn="boolean"==typeof __akiraCfg[__p.key]?__akiraCfg[__p.key]:__p.def;return'
-                    f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-2",children:['
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-2"+(__akiraMaster?"":" opacity-60"),children:['
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex items-start justify-between gap-4",children:['
-                    f'(0,{jsx_mod}.jsxs)("div",{{className:"flex-1 flex flex-col gap-2",children:['
-                    f'(0,{jsx_mod}.jsxs)("span",{{className:{title_cls},children:[__p.title,__p.reload&&(0,{jsx_mod}.jsx)("span",{{className:"ml-1.5 font-mono text-xs font-normal text-[color:var(--profile-settings-helper-text)]",children:"(reload)"}})]}}),'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"flex-1 min-w-0 flex flex-col gap-2",children:['
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"flex flex-wrap items-center gap-2",children:['
+                    f'(0,{jsx_mod}.jsx)("span",{{className:{title_cls},children:__p.title}}),'
+                    f'(0,{jsx_mod}.jsx)("span",{{className:"inline-flex shrink-0 items-center rounded-sm border border-[color:var(--profile-settings-option-border)] px-1.5 py-0.5 font-pixel text-[10px] uppercase leading-none "+(__p.reload?"text-[color:var(--profile-settings-helper-text)]":"bg-[color:var(--base-bg-card)] text-[color:var(--base-text-primary)]"),children:__p.reload?"RELOAD":"LIVE"}})]}}),'
                     f'(0,{jsx_mod}.jsx)("p",{{className:"{helper_cls}",children:__p.desc}})]}}),'
-                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:__pOn,disabled:!__akiraMaster,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,[__p.key]:__v}}),ariaLabel:__p.title}})]}}),{sub_render}]}},__p.key)}})}})]}},__sec.cat))}})'
+                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:__pOn,disabled:!__akiraMaster,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,[__p.key]:__v}},__p.reload),ariaLabel:__p.title}})]}}),{sub_render}]}},__p.key)}})}})]}},__sec.cat))}}):'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"flex w-full flex-col items-start gap-3 border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] p-4",children:['
+                    f'(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"No patches match your current search or filter."}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>{{__setAkiraQ(""),__setAkiraCat("All")}},className:"h-10 border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-3 font-pixel text-[10px] uppercase leading-none text-[color:var(--base-bg-card)]",children:"Clear filters"}})]}})]}})'
+                )
+                confirm_reset_panel = (
+                    f'__akiraConfirmReset&&(0,{jsx_mod}.jsxs)("div",{{className:"flex w-full flex-col gap-2 border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] p-3",children:['
+                    f'(0,{jsx_mod}.jsx)("p",{{role:"status","aria-live":"polite",className:"font-mono text-xs leading-5 text-[color:var(--base-text-primary)]",children:"Reset all saved overrides to build defaults?"}}),'
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"grid w-full grid-cols-2 gap-2",children:['
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__setAkiraConfirmReset(!1),className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[10px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Cancel"}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraDoReset,className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-2 font-pixel text-[10px] uppercase leading-none text-[color:var(--base-bg-card)]",children:"Confirm reset"}})]}})]}})'
                 )
                 import_panel = (
                     f'__akiraImp&&(0,{jsx_mod}.jsxs)("div",{{className:"flex w-full flex-col gap-2 border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] p-3",children:['
-                    f'(0,{jsx_mod}.jsx)("textarea",{{value:__akiraTxt,onChange:__e=>__setAkiraTxt(__e.target.value),rows:4,placeholder:"Paste exported JSON settings here...",className:"w-full resize-none border border-[color:var(--profile-settings-option-border)] bg-transparent p-2 font-mono text-xs text-[color:var(--base-text-primary)] focus:outline-none"}}),'
+                    f'(0,{jsx_mod}.jsx)("textarea",{{value:__akiraTxt,onChange:__e=>__setAkiraTxt(__e.target.value),rows:4,placeholder:"Paste exported JSON settings here...",className:"w-full resize-none border border-[color:var(--profile-settings-option-border)] bg-transparent p-2 font-mono text-xs text-[color:var(--base-text-primary)] outline-none"}}),'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"grid w-full grid-cols-2 gap-2",children:['
-                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__setAkiraImp(!1),className:"h-9 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Cancel"}}),'
-                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraDoImp,className:"h-9 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-bg-card)]",children:"Apply JSON"}})]}})]}})'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__setAkiraImp(!1),className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[10px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Cancel"}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraDoImp,className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-2 font-pixel text-[10px] uppercase leading-none text-[color:var(--base-bg-card)]",children:"Apply JSON"}})]}})]}})'
                 )
                 modal_js = (
                     f',__akiraOpen&&(0,{jsx_mod}.jsx)({modal_mod}.FullPageModal,{{title:"Akira patches",onClose:()=>__setAkiraOpen(!1),'
@@ -1260,34 +1472,45 @@ def verify(target_path: Path) -> int:
                     f'children:(0,{jsx_mod}.jsx)("div",{{className:"flex min-h-0 flex-1 touch-pan-y flex-col overflow-y-auto overscroll-contain px-6 pb-10 pt-6 [-webkit-overflow-scrolling:touch]",'
                     f'children:(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-6",children:['
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex items-start justify-between gap-4 bg-[color:var(--base-bg-card)] p-4",style:{btn_style},children:['
-                    f'(0,{jsx_mod}.jsxs)("div",{{className:"flex-1 flex flex-col gap-2",children:['
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"flex-1 min-w-0 flex flex-col gap-2",children:['
+                    f'(0,{jsx_mod}.jsxs)("div",{{className:"flex flex-wrap items-center gap-2",children:['
                     f'(0,{jsx_mod}.jsx)("span",{{className:{title_cls},children:"Enable Akira patches"}}),'
+                    f'(0,{jsx_mod}.jsx)("span",{{className:"inline-flex shrink-0 items-center rounded-sm border border-[color:var(--profile-settings-option-border)] px-2 py-0.5 font-mono text-xs text-[color:var(--profile-settings-helper-text)]",children:__akiraActive+"/"+__akiraTotal+" active"}})]}}),'
                     f'(0,{jsx_mod}.jsx)("p",{{className:"{helper_cls}",children:"Master switch for all runtime patches"}})]}}),'
-                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:__akiraMaster,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,__enabled:__v}}),ariaLabel:"Enable Akira patches"}})]}}),'
+                    f'(0,{jsx_mod}.jsx)({sw_fn},{{checked:__akiraMaster,onCheckedChange:__v=>__akiraSave({{...__akiraCfg,__enabled:__v}},__akiraHasReload),ariaLabel:"Enable Akira patches"}})]}}),'
                     f'{items_render},'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"w-full flex flex-col gap-3 pt-2",children:['
-                    f'__akiraDirty&&(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs font-medium leading-5 text-[color:var(--base-text-primary)]",children:"Changes saved. Tap Apply & reload so cached screens update."}}),'
-                    f'__akiraMsg&&(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs leading-5 text-[color:var(--base-text-primary)]",children:__akiraMsg}}),'
+                    f'__akiraNeedsReload?(0,{jsx_mod}.jsx)("p",{{role:"status","aria-live":"polite",className:"font-mono text-xs font-medium leading-5 text-[color:var(--base-text-primary)]",children:"Changes saved. Tap Apply & reload so cached screens update."}}):__akiraDirty&&(0,{jsx_mod}.jsx)("p",{{role:"status","aria-live":"polite",className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"Applied live."}}),'
+                    f'__akiraMsg&&(0,{jsx_mod}.jsx)("p",{{role:"status","aria-live":"polite",className:"font-mono text-xs leading-5 text-[color:var(--base-text-primary)]",children:__akiraMsg}}),'
                     f'(0,{jsx_mod}.jsx)("p",{{className:"font-mono text-xs leading-5 text-[color:var(--profile-settings-helper-text)]",children:"APK-level patches (telemetry, MicroG-RE, Pairip) are applied at build time. Settings persist across sign-out."}}),'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"grid w-full grid-cols-2 gap-3",children:['
                     f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraReset,className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-text-primary)]",children:"Reset defaults"}}),'
                     f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>window.location.reload(),className:"h-11 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-text-primary)] px-3 font-pixel text-[10px] uppercase leading-none tracking-[0.28px] text-[color:var(--base-bg-card)]",children:"Apply & reload"}})]}}),'
+                    f'{confirm_reset_panel},'
                     f'(0,{jsx_mod}.jsxs)("div",{{className:"grid w-full grid-cols-3 gap-2",children:['
-                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraExport,className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Export"}}),'
-                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__setAkiraImp(__v=>!__v),className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Import"}}),'
-                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraDebug,className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[9px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Debug info"}})]}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraExport,className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[10px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Export"}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:()=>__setAkiraImp(__v=>!__v),className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[10px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Import"}}),'
+                    f'(0,{jsx_mod}.jsx)("button",{{type:"button",onClick:__akiraDebug,className:"h-10 w-full border-2 border-[color:var(--profile-settings-option-border)] bg-[color:var(--base-bg-card)] px-2 font-pixel text-[10px] uppercase leading-none text-[color:var(--base-text-primary)]",children:"Debug info"}})]}}),'
                     f'{import_panel}]}})]}})}})}})}})'
                 )
                 content = replace_match(content, m_ft, f"{m_ft.group(1)}{modal_js}")
                 patched_chunks[settings_name] = content
 
-        target_dex_classes = {cls_name for _, cls_name, _, _ in named_dex_fps}
+        target_dex_classes = {cls_name for _, cls_name, _, _ in named_dex_fps} | {
+            "Landroid/content/pm/PackageInfo;",
+            "Lcom/w3schools/app/MainActivity;",
+        }
         dex_methods: set[tuple[str, str, str]] = set()
+        dex_defined_classes: set[str] = set()
+        dex_fields: set[tuple[str, str, str]] = set()
         dex_blob = bytearray()
         for dex in dex_entries:
             data = base.read(dex)
             dex_blob.extend(data)
-            dex_methods.update(iter_dex_methods(data, target_dex_classes))
+            m_set, c_set, f_set = iter_dex_symbols(data, target_dex_classes)
+            dex_methods.update(m_set)
+            dex_defined_classes.update(c_set)
+            dex_fields.update(f_set)
 
     failures: list[str] = []
     print(f"Target: {target_path} ({len(chunk_entries)} JS chunks, {len(css_entries)} CSS chunks, {len(dex_entries)} DEX files)")
@@ -1300,32 +1523,62 @@ def verify(target_path: Path) -> int:
         if not matched and not legacy_optional:
             failures.append(f"JS matcher had 0 hits: {key}")
 
+    if composition_mismatches:
+        for msg in composition_mismatches:
+            print(f"  MISS composition: {msg}")
+            failures.append(f"Rule composition mismatch: {msg}")
+    else:
+        print("  OK   UnlimitedEnergy <-> CleanTopBar compose identically in both orders")
+
     spec_keys = [str(s["key"]) for s in toggle_specs]
     expected_keys = list(runtime_keys.values())
-    print(f"\n[Akira Toggle Specs]\n  OK   loaded {len(toggle_specs)} specs directly from patch sources: {spec_keys}")
+    spec_subkeys = [str(sub["key"]) for s in toggle_specs for sub in s.get("subs", [])]
+    expected_subkeys = list(runtime_subkeys.values())
+    print(f"\n[Akira Toggle Specs]\n  OK   loaded {len(toggle_specs)} specs ({len(spec_subkeys)} sub-options) directly from patch sources: {spec_keys}")
     if set(spec_keys) != set(expected_keys) or len(spec_keys) != len(expected_keys):
         failures.append(
             f"Toggle spec mismatch against AkiraRuntime KEY_* constants: specs={spec_keys}, runtime={expected_keys}"
         )
+    if set(spec_subkeys) != set(expected_subkeys) or len(spec_subkeys) != len(expected_subkeys):
+        failures.append(
+            f"Sub-option spec mismatch against AkiraRuntime SUBKEY_* constants: specs={spec_subkeys}, runtime={expected_subkeys}"
+        )
 
-    print("\n[AMOLED CSS Override Audit]")
+    print("\n[Dark Theme Palettes & Custom Font CSS Audit]")
     primary_css_name = next(
         (n for n, text in css_by_name.items() if ".dark{" in text and "--base-background:" in text),
         None,
     )
-    _, amoled_count = generate_amoled_css_override(list(css_by_name.values()))
-    if primary_css_name and amoled_count >= 40:
-        print(f"  OK   primary stylesheet {primary_css_name} + {amoled_count} dark-mode custom properties remapped")
+    _, palette_counts = generate_dark_theme_css_overrides(list(css_by_name.values()))
+    min_palette_count = min(palette_counts.values()) if palette_counts else 0
+    if primary_css_name and len(palette_counts) == 5 and min_palette_count >= 40:
+        print(f"  OK   primary stylesheet {primary_css_name} + 5 dark palettes remapped ({palette_counts})")
     else:
-        print(f"  MISS primary={primary_css_name}, remapped={amoled_count}")
-        failures.append(f"AMOLED CSS audit failed (primary={primary_css_name}, remapped={amoled_count})")
+        print(f"  MISS primary={primary_css_name}, palette_counts={palette_counts}")
+        failures.append(f"Dark theme CSS audit failed (primary={primary_css_name}, palette_counts={palette_counts})")
+
+    if primary_css_name:
+        primary_css_text = css_by_name[primary_css_name]
+        missing_font_vars = [v for v in CUSTOM_FONT_REQUIRED_CSS_VARS if v not in primary_css_text]
+        if missing_font_vars:
+            print(f"  MISS CustomFont CSS vars missing in {primary_css_name}: {missing_font_vars}")
+            failures.append(f"Missing CustomFont CSS variables in {primary_css_name}: {missing_font_vars}")
+        else:
+            print(f"  OK   CustomFont CSS variables verified in {primary_css_name}: {list(CUSTOM_FONT_REQUIRED_CSS_VARS)}")
 
     print("\n[Manifest Audit]")
     if manifest_raw is None:
         print("  MISS AndroidManifest.xml missing")
         failures.append("Missing AndroidManifest.xml")
     else:
-        acts = parse_manifest_activities(manifest_raw)
+        manifest_attrs, acts = parse_manifest_info(manifest_raw)
+        vc = manifest_attrs.get("versionCode")
+        if isinstance(vc, int) and vc > 0:
+            print(f"  OK   <manifest android:versionCode={vc}> (DisablePlayStoreUpdatesPatch capture ready)")
+        else:
+            print(f"  MISS <manifest android:versionCode={vc!r}>")
+            failures.append(f"Unexpected or missing manifest android:versionCode: {vc!r}")
+
         main_act = next(
             (a for a in acts if str(a.get("name", "")) == "com.w3schools.app.MainActivity" or str(a.get("name", "")).endswith(".MainActivity")),
             None,
@@ -1380,6 +1633,21 @@ def verify(target_path: Path) -> int:
         print(f"  {status:4s} {fp_name}: strings={strings}")
         if missing_strs:
             failures.append(f"Missing DEX strings for {fp_name}: {missing_strs}")
+
+    has_main_activity_dex = "Lcom/w3schools/app/MainActivity;" in dex_defined_classes
+    print(f"  {'OK  ' if has_main_activity_dex else 'MISS'} MainActivity classDef: Lcom/w3schools/app/MainActivity;")
+    if not has_main_activity_dex:
+        failures.append("Missing DEX classDef Lcom/w3schools/app/MainActivity; (required by HighRefreshRatePatch & DisablePlayStoreUpdatesPatch)")
+
+    has_pkg_version_field = ("Landroid/content/pm/PackageInfo;", "versionCode", "I") in dex_fields
+    has_pkg_long_method = ("Landroid/content/pm/PackageInfo;", "getLongVersionCode", "()J") in dex_methods
+    has_pkg_version_ref = has_pkg_version_field or has_pkg_long_method
+    print(
+        f"  {'OK  ' if has_pkg_version_ref else 'MISS'} PackageInfo versionCode refs: "
+        f"versionCode:I={has_pkg_version_field}, getLongVersionCode()J={has_pkg_long_method}"
+    )
+    if not has_pkg_version_ref:
+        failures.append("Missing DEX PackageInfo.versionCode / getLongVersionCode() references (required by DisablePlayStoreUpdatesPatch)")
 
     failures.extend(check_release_tags())
 

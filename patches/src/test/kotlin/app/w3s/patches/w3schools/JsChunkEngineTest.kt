@@ -27,7 +27,11 @@ import app.w3s.patches.w3schools.misc.startup.fastStartupRules
 import app.w3s.patches.w3schools.misc.theme.AMOLED_BOOTSTRAP_SNIPPET
 import app.w3s.patches.w3schools.misc.theme.AMOLED_DARK_THEME_TOGGLE
 import app.w3s.patches.w3schools.misc.theme.amoledStatusBarRules
+import app.w3s.patches.w3schools.misc.ui.CLEAN_TOP_BAR_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.CUSTOM_FONT_BOOTSTRAP_SNIPPET
+import app.w3s.patches.w3schools.misc.ui.CUSTOM_FONT_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.CUSTOM_TEXT_SIZE_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.DEFAULT_START_TAB_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.DUEL_MUSIC_STORAGE_KEY
 import app.w3s.patches.w3schools.misc.ui.ENABLE_PINCH_ZOOM_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.FOCUS_NAVIGATION_TOGGLE
@@ -38,8 +42,10 @@ import app.w3s.patches.w3schools.misc.ui.PINCH_ZOOM_BOOTSTRAP_SNIPPET
 import app.w3s.patches.w3schools.misc.ui.REDUCE_MOTION_BOOTSTRAP_SNIPPET
 import app.w3s.patches.w3schools.misc.ui.REDUCE_MOTION_TOGGLE
 import app.w3s.patches.w3schools.misc.ui.SKIP_ONBOARDING_TOURS_TOGGLE
+import app.w3s.patches.w3schools.misc.ui.cleanTopBarRules
 import app.w3s.patches.w3schools.misc.ui.customTextSizeRules
 import app.w3s.patches.w3schools.misc.ui.customizeNavigationBarRules
+import app.w3s.patches.w3schools.misc.ui.defaultStartTabRules
 import app.w3s.patches.w3schools.misc.ui.hideUpgradePromptsRules
 import app.w3s.patches.w3schools.misc.ui.instantDialogueRules
 import app.w3s.patches.w3schools.misc.ui.muteDuelMusicRules
@@ -70,7 +76,7 @@ class JsChunkEngineTest {
             """async function a(){return s(n((await (0,i.apiRequest)(u())).userEnergy))}""" +
             """async function b(){try{let e=await (0,i.apiRequest)(`${'$'}{u()}/decrement`,{method:"POST"}),t=s(n(e.userEnergy));return{success:!0,snapshot:t}}catch(e){return{success:!1,snapshot:null}}}""" +
             """function P(){let{isFreeUser:r}=(0,a.useUser)(),{energy:n}=(0,b.useEnergy)({enabled:r&&!l});return r?(0,j.jsx)("div",{children:"Get unlimited energy!"}):null}""" +
-            """const T={key:"energy",label:"Energy",href:"/energy",icon:r&&!o?(0,j.jsx)(X,{}):r?(0,j.jsx)(I.EnergyTopBarBatteryIcon,{chargeCount:e.chargeCount}):(0,j.jsx)(I.BatteryIcon,{}),value:r&&!o?(0,j.jsx)("span",{className:"a"}):r?e.currentEnergy:(0,j.jsx)(I.InfinityIcon,{})};""" +
+            """function TopBar(m){let T=[{key:"xp",label:"XP",href:"/xp"},{key:"streak",label:"Streak",href:"/streak"},{key:"energy",label:"Energy",href:"/energy",icon:r&&!o?(0,j.jsx)(X,{}):r?(0,j.jsx)(I.EnergyTopBarBatteryIcon,{chargeCount:e.chargeCount}):(0,j.jsx)(I.BatteryIcon,{}),value:r&&!o?(0,j.jsx)("span",{className:"a"}):r?e.currentEnergy:(0,j.jsx)(I.InfinityIcon,{})}];return"column"===m?(0,j.jsx)("div",{className:"flex w-full flex-col gap-1",children:T.map(x=>x.key)}):T}""" +
             """const H=a?b?(0,j.jsxs)(j.Fragment,{children:[(0,j.jsx)("div",{className:"c",children:(0,j.jsx)(I.EnergyTopBarBatteryIcon,{chargeCount:e.chargeCount})}),(0,j.jsx)("p",{className:"p",children:e.currentEnergy})]}):(0,j.jsx)(S,{}):(0,j.jsxs)(j.Fragment,{children:[(0,j.jsx)("div",{className:"c",children:(0,j.jsx)(I.BatteryIcon,{})}),(0,j.jsx)("p",{className:"p",children:(0,j.jsx)(I.InfinityIcon,{})})]});""" +
             """const R=(0,j.jsx)("div",{title:"Energy charges",children:r?e?e.currentEnergy:(0,j.jsx)(I.InfinityIcon,{}):null});""",
         "${CHUNKS_PREFIX}codeblock.js" to
@@ -127,6 +133,8 @@ class JsChunkEngineTest {
         "${CHUNKS_PREFIX}dialogue.js" to
             """// TypewriterDialog""" + "\n" +
             """function dlg(l){return hook(l,{speedMs:c,startDelayMs:d,enabled:o&&s,punctuationPauseMs:u})}""",
+        "${CHUNKS_PREFIX}starttab.js" to
+            """function bootRoute(c,e,f,t){return(0,c.fetchAuthSession)().then(s=>{t||(s.tokens?.accessToken?e.replace("/home"):f(!1))})}""",
         "${CHUNKS_PREFIX}settings.js" to
             """function Sw({checked:e=!1,onCheckedChange:t}){return null}""" +
             """function K({onOpenModal:e}){let t=(0,a.useRouter)(),{themePreference:n,setTheme:r}=(0,b.useTheme)(),{stage:o}=(0,c.useW3SConfig)(),i=(0,d.isDebugToolsEnv)(o),[u,s]=(0,R.useState)({}),[p,l]=(0,R.useState)(null),m=C.Capacitor.isNativePlatform(),h=(0,R.useSyncExternalStore)(H.subscribeHaptics,H.getHapticsEnabled,H.getHapticsEnabled);""" +
@@ -154,6 +162,8 @@ class JsChunkEngineTest {
             rememberLessonPositionRules() +
             skipCompletionScreensRules() +
             customTextSizeRules() +
+            defaultStartTabRules() +
+            cleanTopBarRules() +
             JsChunkEngine.preservedStorageKeyRules(
                 setOf(AkiraRuntime.STORAGE_KEY, DUEL_MUSIC_STORAGE_KEY),
             )
@@ -175,6 +185,9 @@ class JsChunkEngineTest {
             AMOLED_DARK_THEME_TOGGLE,
             ENABLE_PINCH_ZOOM_TOGGLE,
             CUSTOM_TEXT_SIZE_TOGGLE,
+            CUSTOM_FONT_TOGGLE,
+            DEFAULT_START_TAB_TOGGLE,
+            CLEAN_TOP_BAR_TOGGLE,
             INSTANT_DIALOGUE_TOGGLE,
             FOCUS_NAVIGATION_TOGGLE,
             MUTE_DUEL_MUSIC_TOGGLE,
@@ -183,7 +196,12 @@ class JsChunkEngineTest {
 
         val bootstrap = AkiraRuntime.bootstrapScript(
             startEnabled = true,
-            snippets = listOf(AMOLED_BOOTSTRAP_SNIPPET, PINCH_ZOOM_BOOTSTRAP_SNIPPET, REDUCE_MOTION_BOOTSTRAP_SNIPPET),
+            snippets = listOf(
+                AMOLED_BOOTSTRAP_SNIPPET,
+                PINCH_ZOOM_BOOTSTRAP_SNIPPET,
+                REDUCE_MOTION_BOOTSTRAP_SNIPPET,
+                CUSTOM_FONT_BOOTSTRAP_SNIPPET,
+            ),
         )
 
         val report = JsChunkEngine.apply(
@@ -196,7 +214,7 @@ class JsChunkEngineTest {
             ),
         )
 
-        assertEquals(17, report.modifiedChunks.size)
+        assertEquals(18, report.modifiedChunks.size)
         assertTrue(report.hitsByRule.values.all { it.isNotEmpty() })
 
         val settingsOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}settings.js")
@@ -206,9 +224,25 @@ class JsChunkEngineTest {
         assertTrue(settingsOut.contains("""cat:"Interface""""))
         assertTrue(settingsOut.contains("""cat:"System""""))
         assertTrue(settingsOut.contains("onClick:__akiraReset"))
+        assertTrue(settingsOut.contains("onClick:__akiraDoReset"))
         assertTrue(settingsOut.contains("onClick:__akiraExport"))
         assertTrue(settingsOut.contains("onClick:__akiraDebug"))
         assertTrue(settingsOut.contains("onClick:__akiraDoImp"))
+        assertTrue(settingsOut.contains("__akiraQ"))
+        assertTrue(settingsOut.contains("__akiraCat"))
+        assertTrue(settingsOut.contains("__akiraConfirmReset"))
+        assertTrue(settingsOut.contains("__akiraNeedsReload"))
+        assertTrue(settingsOut.contains("""children:"Clear filters""""))
+        assertTrue(settingsOut.contains("""children:"Confirm reset""""))
+        assertTrue(settingsOut.contains("""children:"Applied live.""""))
+        assertTrue(settingsOut.contains("""children:__p.reload?"RELOAD":"LIVE""""))
+        assertTrue(settingsOut.contains("""key:"amoledDarkTheme.palette""""))
+        assertTrue(settingsOut.contains("""key:"customFont.ui""""))
+        assertTrue(settingsOut.contains("""key:"customFont.code""""))
+        assertTrue(settingsOut.contains("""key:"defaultStartTab.route""""))
+        assertTrue(settingsOut.contains("""key:"cleanTopBar.hideXp""""))
+        assertTrue(settingsOut.contains("""key:"cleanTopBar.hideStreak""""))
+        assertTrue(settingsOut.contains("""key:"cleanTopBar.hideEnergy""""))
         assertTrue(settingsOut.contains("""key:"focusNav.clash""""))
         assertTrue(settingsOut.contains("""key:"enablePinchZoom.maxScale""""))
         assertTrue(settingsOut.contains("""children:"Billing""""))
@@ -216,12 +250,29 @@ class JsChunkEngineTest {
 
         val navOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}nav.js")
         assertFalse(navOut.contains("GTM-KTCFC3S"))
-        assertTrue(navOut.contains(""""#000000":"#2c2c2c""""))
+        assertTrue(navOut.contains("""amoled:"#000000""""))
+        assertTrue(navOut.contains("""midnight:"#0b1120""""))
+        assertTrue(navOut.contains("""nord:"#2e3440""""))
+        assertTrue(navOut.contains("""catppuccin:"#1e1e2e""""))
+        assertTrue(navOut.contains("""gruvbox:"#1d2021""""))
+        assertTrue(navOut.contains("amoledDarkTheme.palette"))
+        assertTrue(navOut.contains("__w3sAkira.sub"))
         assertTrue(navOut.contains("focusNavigation"))
         assertTrue(navOut.contains("focusNav.clash"))
         assertTrue(navOut.contains("focusNav.league"))
         assertTrue(navOut.contains("focusNav.certs"))
         assertTrue(navOut.contains("customTextSize.scale"))
+
+        val energyOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}energy.js")
+        assertTrue(energyOut.contains("unlimitedEnergy"))
+        assertTrue(energyOut.contains("cleanTopBar"))
+        assertTrue(energyOut.contains("cleanTopBar.hideStreak"))
+        assertTrue(energyOut.contains(".filter(__i=>!"))
+
+        val startTabOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}starttab.js")
+        assertTrue(startTabOut.contains("defaultStartTab"))
+        assertTrue(startTabOut.contains("defaultStartTab.route"))
+        assertTrue(startTabOut.contains("""["/home", "/duel", "/daily-quests", "/league", "/profile", "/advent"].includes(__r)"""))
 
         val mapOut = report.modifiedChunks.getValue("${CHUNKS_PREFIX}map.js")
         assertTrue(mapOut.contains("rememberLessonPosition"))
@@ -245,6 +296,26 @@ class JsChunkEngineTest {
         assertTrue(signinOut.contains("""==="w3s-duel-music-muted""""))
 
         verifyWithNodeIfAvailable(report.modifiedChunks)
+    }
+
+    @Test
+    fun `UnlimitedEnergy and CleanTopBar compose identically in both rule orders`() {
+        val topBarChunk = mapOf("${CHUNKS_PREFIX}energy.js" to syntheticChunks().getValue("${CHUNKS_PREFIX}energy.js"))
+        val orderA = JsChunkEngine.apply(
+            chunks = topBarChunk,
+            rules = unlimitedEnergyRules() + cleanTopBarRules(),
+        )
+        val orderB = JsChunkEngine.apply(
+            chunks = topBarChunk,
+            rules = cleanTopBarRules() + unlimitedEnergyRules(),
+        )
+        val outA = orderA.modifiedChunks.getValue("${CHUNKS_PREFIX}energy.js")
+        val outB = orderB.modifiedChunks.getValue("${CHUNKS_PREFIX}energy.js")
+        assertEquals(outA, outB, "UnlimitedEnergy and CleanTopBar must compose identically regardless of order")
+        assertTrue(orderA.hitsByRule.getValue("UnlimitedEnergy.topBarEnergy").isNotEmpty())
+        assertTrue(orderA.hitsByRule.getValue("CleanTopBar.filterStats").isNotEmpty())
+        assertTrue(orderB.hitsByRule.getValue("UnlimitedEnergy.topBarEnergy").isNotEmpty())
+        assertTrue(orderB.hitsByRule.getValue("CleanTopBar.filterStats").isNotEmpty())
     }
 
     @Test
@@ -378,15 +449,28 @@ class JsChunkEngineTest {
         if (check != 0) return
 
         val tmpDir = Files.createTempDirectory("w3s_js_test_").toFile()
+        val verifyScript = Files.createTempFile("w3s_js_verify_", ".cjs").toFile()
         try {
             for ((entry, code) in modifiedChunks) {
                 File(tmpDir, entry.substringAfterLast('/')).writeText(code)
             }
             val bootOn = AkiraRuntime.bootstrapScript(
                 startEnabled = true,
-                snippets = listOf(AMOLED_BOOTSTRAP_SNIPPET, PINCH_ZOOM_BOOTSTRAP_SNIPPET, REDUCE_MOTION_BOOTSTRAP_SNIPPET),
+                snippets = listOf(
+                    AMOLED_BOOTSTRAP_SNIPPET,
+                    PINCH_ZOOM_BOOTSTRAP_SNIPPET,
+                    REDUCE_MOTION_BOOTSTRAP_SNIPPET,
+                    CUSTOM_FONT_BOOTSTRAP_SNIPPET,
+                ),
             )
             val bootOff = AkiraRuntime.bootstrapScript(startEnabled = false)
+            val navChunk = modifiedChunks.getValue("${CHUNKS_PREFIX}nav.js")
+            val statusBarFn = Regex("""function u\(e\)\{.*?u\(a\.dark\)\)\)\}""").find(navChunk)?.value
+                ?: error("Missing patched StatusBar function in nav.js")
+            val startTabChunk = modifiedChunks.getValue("${CHUNKS_PREFIX}starttab.js")
+            val energyChunk = modifiedChunks.getValue("${CHUNKS_PREFIX}energy.js")
+            val topBarFn = Regex("""function TopBar\(m\)\{.*?return"column"===m\?.*?:T\}""").find(energyChunk)?.value
+                ?: error("Missing patched TopBar function in energy.js")
             val script = """
                 const assert = require('node:assert');
                 const fs = require('node:fs');
@@ -414,6 +498,8 @@ class JsChunkEngineTest {
                       head: {},
                       documentElement: {
                         classList: {
+                          add: (...cls) => { for (const c of cls) classes.add(c); },
+                          remove: (...cls) => { for (const c of cls) classes.delete(c); },
                           toggle: (cls, force) => { force ? classes.add(cls) : classes.delete(cls); },
                           contains: cls => classes.has(cls),
                         },
@@ -433,10 +519,69 @@ class JsChunkEngineTest {
                 assert.strictEqual(rt.v('enablePinchZoom.maxScale', '5'), '5');
                 assert.strictEqual(reads, 1, 'Expected O(1) cached localStorage read across bootstrap + snippets');
                 assert.strictEqual(classes.has('akira-amoled'), true);
+                assert.strictEqual(classes.has('akira-ui-sans'), true);
                 assert.strictEqual(classes.has('akira-reduce-motion'), false);
                 assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, false);
                 assert.strictEqual(b1.matchMedia('(prefers-color-scheme: dark)').matches, false);
                 assert.strictEqual(meta.content.includes('maximum-scale=5'), true);
+
+                // Live multi-palette StatusBar sync check
+                let sbState = null, sbCalls = 0;
+                b1.d = () => { sbCalls++; };
+                vm.runInNewContext('var a;' + ${quoteJs(statusBarFn)} + '; globalThis.__callU = u; globalThis.__getA = () => a;', b1);
+                b1.__callU(true);
+                assert.strictEqual(b1.__getA().color, '#000000');
+                rt.s({ 'amoledDarkTheme.palette': 'midnight' });
+                assert.strictEqual(classes.has('akira-theme-midnight'), true);
+                assert.strictEqual(classes.has('akira-amoled'), false);
+                assert.strictEqual(b1.__getA().color, '#0b1120');
+                rt.s({ 'amoledDarkTheme.palette': 'nord' });
+                assert.strictEqual(classes.has('akira-theme-nord'), true);
+                assert.strictEqual(b1.__getA().color, '#2e3440');
+                rt.s({ 'amoledDarkTheme.palette': 'catppuccin' });
+                assert.strictEqual(classes.has('akira-theme-catppuccin'), true);
+                assert.strictEqual(b1.__getA().color, '#1e1e2e');
+                rt.s({ 'amoledDarkTheme.palette': 'gruvbox' });
+                assert.strictEqual(classes.has('akira-theme-gruvbox'), true);
+                assert.strictEqual(b1.__getA().color, '#1d2021');
+                rt.s({ amoledDarkTheme: false });
+                assert.strictEqual(classes.has('akira-theme-gruvbox'), false);
+                assert.strictEqual(b1.__getA().color, '#2c2c2c');
+                b1.__callU(false);
+                assert.strictEqual(b1.__getA().color, '#ffffff');
+                rt.r();
+
+                // Live CustomFont class switching
+                rt.s({ 'customFont.ui': 'mono', 'customFont.code': 'sysmono' });
+                assert.strictEqual(classes.has('akira-ui-mono'), true);
+                assert.strictEqual(classes.has('akira-ui-sans'), false);
+                assert.strictEqual(classes.has('akira-code-sysmono'), true);
+                rt.s({ 'customFont.ui': 'pixel', 'customFont.code': 'sans' });
+                assert.strictEqual(classes.has('akira-ui-mono'), false);
+                assert.strictEqual(classes.has('akira-code-sans'), true);
+                rt.s({ customFont: false });
+                assert.strictEqual(classes.has('akira-code-sans'), false);
+                rt.r();
+
+                // DefaultStartTab allowlist + redirect behavior
+                vm.runInNewContext(${quoteJs(startTabChunk)} + '; globalThis.__bootRoute = bootRoute;', b1);
+                const runStartTab = async () => {
+                  let dest = null;
+                  await b1.__bootRoute({ fetchAuthSession: () => Promise.resolve({ tokens: { accessToken: 'tok' } }) }, { replace: r => { dest = r; } }, () => {}, false);
+                  return dest;
+                };
+                // CleanTopBar + UnlimitedEnergy filter behavior
+                b1.r = true; b1.o = false; b1.e = { chargeCount: 2, currentEnergy: 2 };
+                b1.X = () => 'X'; b1.I = { EnergyTopBarBatteryIcon: 'EB', BatteryIcon: 'B', InfinityIcon: 'INF' };
+                b1.j = { jsx: (t, p) => ({ t, p }) };
+                vm.runInNewContext(${quoteJs(topBarFn)} + '; globalThis.__topBar = TopBar;', b1);
+                assert.deepStrictEqual(Array.from(b1.__topBar('row').map(x => x.key)), ['xp', 'energy']);
+                rt.s({ 'cleanTopBar.hideXp': true, 'cleanTopBar.hideStreak': false, 'cleanTopBar.hideEnergy': true });
+                assert.deepStrictEqual(Array.from(b1.__topBar('row').map(x => x.key)), ['streak']);
+                rt.s({ cleanTopBar: false });
+                assert.deepStrictEqual(Array.from(b1.__topBar('row').map(x => x.key)), ['xp', 'streak', 'energy']);
+                rt.r();
+
                 const snap1 = rt.snap();
                 assert.strictEqual(rt.snap(), snap1, 'useSyncExternalStore requires referential stability');
                 let notified = 0;
@@ -457,6 +602,7 @@ class JsChunkEngineTest {
                 rt.r();
                 assert.strictEqual(rt.g('unlimitedEnergy', true), true);
                 assert.strictEqual(classes.has('akira-amoled'), true);
+                assert.strictEqual(classes.has('akira-ui-sans'), true);
                 assert.strictEqual(classes.has('akira-reduce-motion'), false);
                 assert.strictEqual(b1.matchMedia('(prefers-reduced-motion: reduce)').matches, false);
                 assert.strictEqual(meta.content.includes('maximum-scale=5'), true);
@@ -471,15 +617,25 @@ class JsChunkEngineTest {
                 assert.strictEqual(b2.__w3sAkira.g('unlimitedEnergy', true), false);
                 b2.__w3sAkira.s({ __enabled: true });
                 assert.strictEqual(b2.__w3sAkira.g('unlimitedEnergy', true), true);
+                (async () => {
+                  rt.s({ 'defaultStartTab.route': '/duel' });
+                  assert.strictEqual(await runStartTab(), '/duel');
+                  rt.s({ 'defaultStartTab.route': '/evil' });
+                  assert.strictEqual(await runStartTab(), '/home');
+                  rt.s({ defaultStartTab: false, 'defaultStartTab.route': '/duel' });
+                  assert.strictEqual(await runStartTab(), '/home');
+                })().catch(err => { console.error(err); process.exit(1); });
             """.trimIndent()
 
-            val proc = ProcessBuilder(nodeCmd, "-e", script)
+            verifyScript.writeText(script)
+            val proc = ProcessBuilder(nodeCmd, verifyScript.absolutePath)
                 .redirectErrorStream(true)
                 .start()
             val out = proc.inputStream.bufferedReader().readText()
             val exit = proc.waitFor()
             assertEquals(0, exit, "Node JS syntax/runtime verification failed:\n$out")
         } finally {
+            verifyScript.delete()
             tmpDir.deleteRecursively()
         }
     }

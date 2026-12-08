@@ -33,7 +33,10 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 | **Bypass forced updates** | System | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [bypass-forced-updates.md](bypass-forced-updates.md) |
 | **Disable tracking and analytics** | Privacy | On (`true`) | Build-time only *(options: `disableMetaSdk`, `disableRevenueCatTelemetry`, `disableGoogleTagManager`)* | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [disable-telemetry.md](disable-telemetry.md) |
 | **Hide upgrade prompts** | Interface | On (`true`) | Settings → Akira patches | Enabled | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [hide-upgrade-prompts.md](hide-upgrade-prompts.md) |
-| **AMOLED dark theme** | Interface | Off (`false`) | Settings → Akira patches *(live)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [amoled-dark-theme.md](amoled-dark-theme.md) |
+| **AMOLED dark theme** | Interface | Off (`false`) | Settings → Akira patches *(live, option: `defaultPalette`)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [amoled-dark-theme.md](amoled-dark-theme.md) |
+| **Custom font** | Interface | Off (`false`) | Settings → Akira patches *(live, options: `uiFont`, `codeFont`)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [custom-font.md](custom-font.md) |
+| **Default start tab** | Interface | Off (`false`) | Settings → Akira patches *(option: `startTab`)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [default-start-tab.md](default-start-tab.md) |
+| **Clean top bar** | Interface | Off (`false`) | Settings → Akira patches *(live, options: `hideXp`, `hideStreak`, `hideEnergy`)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [clean-top-bar.md](clean-top-bar.md) |
 | **Enable pinch-to-zoom** | Interface | Off (`false`) | Settings → Akira patches *(live, option: `maxZoomScale`)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [enable-pinch-to-zoom.md](enable-pinch-to-zoom.md) |
 | **Custom text size** | Interface | Off (`false`) | Settings → Akira patches *(live, option: `textScale`)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [custom-text-size.md](custom-text-size.md) |
 | **Reduce motion** | Interface | Off (`false`) | Settings → Akira patches *(live)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [reduce-motion.md](reduce-motion.md) |
@@ -46,6 +49,8 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 | **Enable developer tools** | System | Off (`false`) | Settings → Akira patches *(screens)* | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [enable-developer-tools.md](enable-developer-tools.md) |
 | **Fast startup** | System | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [fast-startup.md](fast-startup.md) |
 | **Keep screen awake** | System | Off (`false`) | Build-time only | Disabled by default | `pairipLicenseBypassPatch` | [keep-screen-awake.md](keep-screen-awake.md) |
+| **High refresh rate** | System | Off (`false`) | Build-time only *(option: `refreshMode`)* | Disabled by default | `pairipLicenseBypassPatch` | [high-refresh-rate.md](high-refresh-rate.md) |
+| **Disable Play Store auto-updates** | System | Off (`false`) | Build-time only | Disabled by default | `pairipLicenseBypassPatch` | [disable-play-store-updates.md](disable-play-store-updates.md) |
 | **Disable push notification prompts** | Privacy | Off (`false`) | Settings → Akira patches | Disabled by default | `pairipLicenseBypassPatch`, `jsChunkWorkspacePatch` | [disable-push-prompts.md](disable-push-prompts.md) |
 | **MicroG-RE support** | Integrations | Off (`false`) | Build-time only *(option: `gmsCoreVendorGroupId`)* | `DISABLED` (Standard / Shizuku), `UNAVAILABLE` (Mount) | `pairipLicenseBypassPatch` | [microg-re-support.md](microg-re-support.md) |
 | *Pairip license bypass* (internal) | — | Automatic | Build-time only | Shared dependency | — | [pairip-and-limitations.md](pairip-and-limitations.md) |
@@ -53,7 +58,7 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 
 ## Guides
 
-- **[Akira patches menu](akira-patches-menu.md)** — Native-styled **Profile → Settings → Akira patches** modal with master and per-patch runtime switches.
+- **[Akira patches menu](akira-patches-menu.md)** — Native-styled **Profile → Settings → Akira patches** modal with master and per-patch switches, search & category chips, active count badge, `LIVE`/`RELOAD` pills, and two-step Reset defaults confirmation.
 - **[Unlimited energy](unlimited-energy.md)** — `user-energy` JS stubs plus unlimited infinity UI across `/energy`, top bar, curriculum header, and profile.
 - **[Unlock curriculum map](unlock-curriculum-map.md)** — `resolveCurriculumAvailability` unlock for lessons, chapter exercises, checkpoints, and milestones, plus removal of `/course-overview` unlock upsells.
 - **[Remember lesson position](remember-lesson-position.md)** — Unlocks `LAST_VISITED_LESSON_PREFIX` save & `snapLynxToLesson` auto-resume on the curriculum map for free accounts.
@@ -63,7 +68,10 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 - **[Bypass forced updates](bypass-forced-updates.md)** — Neutralizes remote `minimumClientBuild` blocking in `W3SAppUpdateProvider` and Play in-app review prompts.
 - **[Disable tracking and analytics](disable-telemetry.md)** — Disables Meta AppEvents, AdServices attribution, AAID/InstallReferrer collection, RevenueCat diagnostic/event uploads, and WebView Google Tag Manager.
 - **[Hide upgrade prompts](hide-upgrade-prompts.md)** — Removes free-user upsell banners on `/streak`, `/duel`, `/daily-quests`, and the Settings Billing row.
-- **[AMOLED dark theme](amoled-dark-theme.md)** — True `#000000` OLED dark-mode palette override + Capacitor `StatusBar` sync (`default = false`).
+- **[AMOLED dark theme](amoled-dark-theme.md)** — 5 live dark palettes (`AMOLED Black`, `Midnight Navy`, `Nord`, `Catppuccin Mocha`, `Gruvbox Dark`) + instant live Capacitor `StatusBar` sync (`default = false`).
+- **[Custom font](custom-font.md)** — Live UI and code font overrides replacing `OverPixel` and/or `JetBrains Mono` via CSS custom properties (`default = false`).
+- **[Default start tab](default-start-tab.md)** — Chooses which tab authenticated cold launches open on (`/home`, `/duel`, `/daily-quests`, `/league`, `/profile`, or `/advent`) (`default = false`).
+- **[Clean top bar](clean-top-bar.md)** — Independently hides the XP, Streak, and/or Energy top-bar pills while composing cleanly with `Unlimited energy` (`default = false`).
 - **[Enable pinch-to-zoom](enable-pinch-to-zoom.md)** — Capacitor WebView `zoomEnabled` + dynamic `<meta name="viewport">` unlock (`default = false`).
 - **[Custom text size](custom-text-size.md)** — Native Android `@capacitor/text-zoom` scaling (`85%`–`130%` / `System`) with live pill switcher (`default = false`).
 - **[Reduce motion](reduce-motion.md)** — CSS `0.001ms` animation/transition override + `matchMedia` reduced-motion proxy (`default = false`).
@@ -76,6 +84,8 @@ All compatibility metadata lives in [`Constants.kt`](../patches/src/main/kotlin/
 - **[Enable developer tools](enable-developer-tools.md)** — Exposes built-in `/billing-debug` and `/devconsole` tools in Settings and enables Android WebView remote debugging (`chrome://inspect`).
 - **[Fast startup](fast-startup.md)** — Boots immediately from cached `w3s-mobile-app-config` and refreshes in the background (`default = false`).
 - **[Keep screen awake](keep-screen-awake.md)** — Adds `FLAG_KEEP_SCREEN_ON` in `BridgeActivity.onResume` so lessons don't dim the display (`default = false`).
+- **[High refresh rate](high-refresh-rate.md)** — Selects the highest matching physical-resolution `Display.Mode` (up to `max`, `120` Hz, or `90` Hz) on `BridgeActivity.onResume` (`default = false`).
+- **[Disable Play Store auto-updates](disable-play-store-updates.md)** — Sets manifest `android:versionCode` to `2147483647` (`Int.MAX_VALUE`) and spoofs `PackageInfo` reads back to the genuine version code so Play Store stops offering overwrites (`default = false`).
 - **[Disable push notification prompts](disable-push-prompts.md)** — Suppresses startup push notification prompts, token uploads, and local reminder nags (`default = false`).
 - **[MicroG-RE support](microg-re-support.md)** — Dalvik bytecode stubs, string/authority rewrites, Android 14+ Credential Manager routing, and manifest spoofing for `app.revanced.android.gms`.
 - **[Pairip bypass & client/server boundaries](pairip-and-limitations.md)** — Internal Pairip startup license bypass and which W3Schools features remain server-enforced.

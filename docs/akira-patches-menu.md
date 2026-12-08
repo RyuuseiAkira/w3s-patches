@@ -18,13 +18,16 @@ Adds an **"Akira patches"** settings option card inside **Profile → Settings**
 
 Inside **Akira patches**, users can:
 
-- Toggle a **Master switch (`Enable Akira patches`)** to temporarily disable/re-enable all runtime JS patches at once (dimming individual rows when off).
-- Toggle each installed JS patch individually (grouped by category, with `(reload)` hints for cold-start hooks and nested live sub-options where applicable) without rebuilding or reinstalling the APK:
+- Toggle a **Master switch (`Enable Akira patches`)** with a live **active count badge** (e.g. `12/23 active`) to see how many installed runtime patches are currently enabled and temporarily disable/re-enable all runtime JS patches at once (dimming individual rows when off).
+- Filter installed patches with an instant **search bar** (case-insensitive substring matching across patch title, description, category, and sub-option labels), **horizontal category filter chips** (`All`, `Active`, plus each present category), a **live match counter** (`Showing X of Y` with `aria-live="polite"`), and a one-tap **Clear filters** empty-state action when no patch matches.
+- See explicit **`LIVE` vs `RELOAD` pills** next to each patch title so it is immediately clear which switches apply instantaneously (e.g. `AMOLED dark theme`, `Custom font`, `Clean top bar`, `Reduce motion`, `Custom text size`, `Pinch-to-zoom`) and which hooks require reloading cached screens.
+- Toggle each installed JS patch individually (with comfortable `h-10` pill selectors for nested sub-options) without rebuilding or reinstalling the APK:
   - **Learning:** Unlimited energy (`unlimitedEnergy`), Unlock curriculum map (`unlockCurriculum`), Remember lesson position (`rememberLessonPosition`), Copy code button (`copyCodeButton`), Quiz study helper (`quizStudyHelper`), Skip completion screens (`skipCompletionScreens`)
-  - **Interface:** AMOLED dark theme (`amoledDarkTheme`), Pinch-to-zoom (`enablePinchZoom` + `3x`/`5x`/`8x`/`10x` max scale sub-option), Custom text size (`customTextSize` + `85%`/`100%`/`115%`/`130%`/`System` sub-option), Reduce motion (`reduceMotion`), Instant dialogue (`instantDialogue`), Focus navigation (`focusNavigation` + per-tab sub-switches for Code Clash & Quests, Leaderboard / League, and Certificates), Mute Code Duel music (`muteDuelMusic`), Hide upgrade prompts (`hideUpgradePrompts`), Skip onboarding tours (`skipOnboardingTours`), Unlock Lynx Advent calendar (`unlockAdventCalendar`)
+  - **Interface:** AMOLED dark theme (`amoledDarkTheme` + 5-preset live `Theme preset` selector), Custom font (`customFont` + live UI/code font selectors), Default start tab (`defaultStartTab` + start route selector), Clean top bar (`cleanTopBar` + 3 per-pill sub-switches for XP, Streak, and Energy), Pinch-to-zoom (`enablePinchZoom` + `3x`/`5x`/`8x`/`10x` max scale sub-option), Custom text size (`customTextSize` + `85%`/`100%`/`115%`/`130%`/`System` sub-option), Reduce motion (`reduceMotion`), Instant dialogue (`instantDialogue`), Focus navigation (`focusNavigation` + per-tab sub-switches for Code Clash & Quests, Leaderboard / League, and Certificates), Mute Code Duel music (`muteDuelMusic`), Hide upgrade prompts (`hideUpgradePrompts`), Skip onboarding tours (`skipOnboardingTours`), Unlock Lynx Advent calendar (`unlockAdventCalendar`)
   - **Privacy:** Disable push & reminders (`disablePushPrompts`)
   - **System:** Bypass forced updates (`bypassForcedUpdates`), Developer tools (`enableDevTools`), Fast startup (`fastStartup`)
-- Tap **Reset defaults** to clear custom overrides back to build-time patch defaults, **Apply & reload** (`window.location.reload()`) so cached screens reflect toggled settings, or use **Export**, **Import** (inline JSON editor), and **Debug info** to back up settings across APK reinstalls and copy diagnostics for bug reports.
+- Receive **smart reload feedback**: toggling only `LIVE` settings shows a subtle `"Applied live."` notice, while changing any `RELOAD`-tagged toggle or importing a backup surfaces the `"Changes saved. Tap Apply & reload so cached screens update."` prompt.
+- Tap **Reset defaults** using a **two-step confirmation** (the first tap reveals an inline confirmation strip with `Cancel` and `Confirm reset` so an accidental tap never wipes saved overrides), tap **Apply & reload** (`window.location.reload()`) when needed, or use **Export**, **Import** (inline JSON editor), and **Debug info** to back up settings across APK reinstalls and copy diagnostics for bug reports.
 
 ## Runtime Store (`AkiraRuntime` v2) & Logout Persistence
 
@@ -55,4 +58,4 @@ At build time, `jsChunkWorkspacePatch` injects a single cached observable runtim
 
 ## Build-Time-Only Patches
 
-Patches that modify Dalvik bytecode or `AndroidManifest.xml` (`Disable tracking and analytics`, `MicroG-RE support`, and the internal `pairipLicenseBypassPatch`) are applied at APK build time and cannot be toggled from WebView `localStorage`.
+Patches that modify Dalvik bytecode or `AndroidManifest.xml` (`Disable tracking and analytics`, `Allow screen rotation`, `Keep screen awake`, `High refresh rate`, `Disable Play Store auto-updates`, `MicroG-RE support`, and the internal `pairipLicenseBypassPatch`) are applied at APK build time and cannot be toggled from WebView `localStorage`.

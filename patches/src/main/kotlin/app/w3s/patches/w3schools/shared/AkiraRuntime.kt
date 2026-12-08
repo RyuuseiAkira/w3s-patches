@@ -49,12 +49,22 @@ internal object AkiraRuntime {
     const val KEY_CUSTOM_TEXT_SIZE = "customTextSize"
     const val KEY_SKIP_COMPLETION_SCREENS = "skipCompletionScreens"
     const val KEY_REDUCE_MOTION = "reduceMotion"
+    const val KEY_CUSTOM_FONT = "customFont"
+    const val KEY_DEFAULT_START_TAB = "defaultStartTab"
+    const val KEY_CLEAN_TOP_BAR = "cleanTopBar"
 
+    const val SUBKEY_AMOLED_PALETTE = "amoledDarkTheme.palette"
     const val SUBKEY_FOCUS_NAV_CLASH = "focusNav.clash"
     const val SUBKEY_FOCUS_NAV_LEAGUE = "focusNav.league"
     const val SUBKEY_FOCUS_NAV_CERTS = "focusNav.certs"
     const val SUBKEY_PINCH_ZOOM_MAX_SCALE = "enablePinchZoom.maxScale"
     const val SUBKEY_CUSTOM_TEXT_SCALE = "customTextSize.scale"
+    const val SUBKEY_CUSTOM_FONT_UI = "customFont.ui"
+    const val SUBKEY_CUSTOM_FONT_CODE = "customFont.code"
+    const val SUBKEY_DEFAULT_START_TAB_ROUTE = "defaultStartTab.route"
+    const val SUBKEY_CLEAN_TOP_BAR_XP = "cleanTopBar.hideXp"
+    const val SUBKEY_CLEAN_TOP_BAR_STREAK = "cleanTopBar.hideStreak"
+    const val SUBKEY_CLEAN_TOP_BAR_ENERGY = "cleanTopBar.hideEnergy"
 
     fun jsEscape(value: String): String = buildString(value.length + 8) {
         for (ch in value) {
