@@ -1,3 +1,9 @@
+## [1.3.0-dev.14](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.13...v1.3.0-dev.14) (2026-12-08)
+
+### ✨ New Features
+
+* add Wave 4 Locket-inspired upgrades (Settings UX, 5 dark palettes, 5 new patches, SHA-pinned CI) ([947f385](https://github.com/RyuuseiAkira/w3s-patches/commit/947f385fd60f099b23504c0fce35c324669341f0))
+
 ## [1.3.0-dev.13](https://github.com/RyuuseiAkira/w3s-patches/compare/v1.3.0-dev.12...v1.3.0-dev.13) (2026-12-05)
 
 ### 🐛 Bug Fixes
